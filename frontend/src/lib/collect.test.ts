@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BookingDetail } from '../types';
-import { amountDue, paymentSummary } from './collect';
+import { amountDue, partAmount, payParts, paymentSummary } from './collect';
 
 type Payable = Pick<
   BookingDetail,
@@ -67,5 +67,31 @@ describe('paymentSummary', () => {
 
   it('shows nothing for a maintenance block', () => {
     expect(paymentSummary(booking({ batch: { id: 2, type: 'maintenance', reason: 'Pintura' } }))).toBeNull();
+  });
+});
+
+describe('partAmount', () => {
+  it('returns the amount of each part', () => {
+    expect(partAmount(booking(), 'deposit')).toBe(1500);
+    expect(partAmount(booking(), 'balance')).toBe(8500);
+  });
+});
+
+describe('payParts', () => {
+  it('pays every part in order and reports each one', async () => {
+    const calls: string[] = [];
+    const paid: string[] = [];
+    await payParts(['deposit', 'balance'], async (k) => { calls.push(k); }, (k) => paid.push(k));
+    expect(calls).toEqual(['deposit', 'balance']);
+    expect(paid).toEqual(['deposit', 'balance']);
+  });
+
+  it('reports the parts paid before a failure, so a retry charges only the rest', async () => {
+    const paid: string[] = [];
+    const pay = async (k: string) => {
+      if (k === 'balance') throw new Error('sin conexión');
+    };
+    await expect(payParts(['deposit', 'balance'], pay, (k) => paid.push(k))).rejects.toThrow('sin conexión');
+    expect(paid).toEqual(['deposit']);
   });
 });

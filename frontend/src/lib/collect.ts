@@ -36,6 +36,24 @@ export function amountDue(b: Payable): AmountDue | null {
   return kinds.length ? { kinds, amount } : null;
 }
 
+export const partAmount = (b: Payable, kind: PaymentKind) =>
+  kind === 'deposit' ? b.deposit_amount : b.balance_amount;
+
+/**
+ * Records each part in order, calling onPaid after each success. Every part is its own request,
+ * so when one fails the caller already knows which parts went through and a retry skips them.
+ */
+export async function payParts(
+  kinds: PaymentKind[],
+  pay: (kind: PaymentKind) => Promise<unknown>,
+  onPaid: (kind: PaymentKind) => void,
+): Promise<void> {
+  for (const kind of kinds) {
+    await pay(kind);
+    onPaid(kind);
+  }
+}
+
 /** One-line payment state for the staff table, or null when it does not apply. */
 export function paymentSummary(b: Payable): string | null {
   if (b.status !== 'confirmed' || !isChargeable(b)) return null;

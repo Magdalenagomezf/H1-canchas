@@ -9,7 +9,7 @@ import {
 } from '../api/bookings';
 import { getSpaces, getSlots, createSpace, updateSpace, deleteSpace } from '../api/spaces';
 import { getUsers, createStaffUser, updateUserRole, deleteUser } from '../api/users';
-import type { BookingDetail, BookingStatus, BookingBatch, SpaceType } from '../types';
+import type { BookingDetail, BookingStatus, BookingBatch, PaymentKind, SpaceType } from '../types';
 import { SPACE_LABELS } from '../components/spaceMeta';
 import { ModalPortal } from '../components/ModalPortal';
 import { useAuth } from '../hooks/useAuth';
@@ -20,7 +20,7 @@ import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
 import { CONTAINER, EASE, MONO } from '@/components/landing/ui';
 import { shiftDate, toArgISO, TZ } from '@/lib/dates';
-import { amountDue, paymentSummary } from '@/lib/collect';
+import { amountDue, partAmount, payParts, paymentSummary } from '@/lib/collect';
 
 type Tab = 'bookings' | 'fixed' | 'spaces' | 'users';
 
@@ -140,14 +140,16 @@ const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
 function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [method, setMethod] = useState<ManualPaymentMethod | null>(null);
-  const due = amountDue(booking);
+  // Parts recorded while this dialog is open. `booking` is the snapshot taken when it opened,
+  // so after a partial failure a retry must skip what already went through.
+  const [paid, setPaid] = useState<PaymentKind[]>([]);
+  const pending = (amountDue(booking)?.kinds ?? []).filter((k) => !paid.includes(k));
+  const pendingAmount = pending.reduce((sum, k) => sum + partAmount(booking, k), 0);
+  const depositPaid = booking.deposit_status === 'paid' || paid.includes('deposit');
 
   const mutation = useMutation({
-    // Deposit and balance are two separate records in the backend. If the second call fails,
-    // the refetch shows the deposit as paid and the row offers the remaining balance.
-    mutationFn: async (m: ManualPaymentMethod) => {
-      for (const kind of due?.kinds ?? []) await markPaid(booking.id, kind, m);
-    },
+    mutationFn: (m: ManualPaymentMethod) =>
+      payParts(pending, (kind) => markPaid(booking.id, kind, m), (kind) => setPaid((p) => [...p, kind])),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['all-bookings'] }),
     onSuccess: onClose,
   });
@@ -165,13 +167,13 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
           <div className="flex justify-between text-concrete">
             <dt>Total</dt><dd>{pesos(booking.total_price)}</dd>
           </div>
-          {booking.deposit_status === 'paid' && (
+          {depositPaid && (
             <div className="flex justify-between text-concrete">
               <dt>Seña pagada</dt><dd>−{pesos(booking.deposit_amount)}</dd>
             </div>
           )}
           <div className="flex justify-between border-t border-paper/10 pt-2 text-paper">
-            <dt>A cobrar</dt><dd>{pesos(due?.amount ?? 0)}</dd>
+            <dt>A cobrar</dt><dd>{pesos(pendingAmount)}</dd>
           </div>
         </dl>
 
@@ -199,7 +201,7 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
           <button
             type="button"
             onClick={() => method && mutation.mutate(method)}
-            disabled={!method || !due || mutation.isPending}
+            disabled={!method || pending.length === 0 || mutation.isPending}
             className={BTN_PRIMARY}
           >
             {mutation.isPending ? 'Cobrando...' : 'Confirmar cobro'}

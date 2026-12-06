@@ -1,5 +1,5 @@
 import apiClient from './client';
-import type { BookingDetail, BookingBatch, BatchType, CreateBatchResult } from '../types';
+import type { BookingDetail, BookingBatch, BatchType, CreateBatchResult, PaymentKind } from '../types';
 
 export interface CreateBookingPayload {
   space_id: number;
@@ -34,6 +34,14 @@ export const getAllBookings = (date?: string): Promise<BookingDetail[]> => {
 
 export const cancelBooking = (id: number): Promise<{ message: string }> =>
   apiClient.patch<{ message: string }>(`/bookings/${id}/cancel`).then((r) => r.data);
+
+export type ManualPaymentMethod = 'efectivo' | 'transferencia' | 'posnet';
+
+/** Staff records a payment collected at the desk (PATCH /bookings/:id/payment). */
+export const markPaid = (id: number, kind: PaymentKind, method: ManualPaymentMethod): Promise<{ message: string }> =>
+  apiClient
+    .patch<{ message: string }>(`/bookings/${id}/payment`, { kind, payment_status: 'paid', payment_method: method })
+    .then((r) => r.data);
 
 // ── Turnos fijos (profesores) y bloqueos por mantenimiento ────────────────────
 

@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   getAllBookings, cancelBooking, createManualBooking,
   createRecurringBooking, createMaintenanceBlock, getBatches, cancelBatch,
+  markPaid, type ManualPaymentMethod,
 } from '../api/bookings';
 import { getSpaces, getSlots, createSpace, updateSpace, deleteSpace } from '../api/spaces';
 import { getUsers, createStaffUser, updateUserRole, deleteUser } from '../api/users';
@@ -19,6 +20,7 @@ import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
 import { CONTAINER, EASE, MONO } from '@/components/landing/ui';
 import { shiftDate, toArgISO, TZ } from '@/lib/dates';
+import { amountDue, paymentSummary } from '@/lib/collect';
 
 type Tab = 'bookings' | 'fixed' | 'spaces' | 'users';
 
@@ -126,16 +128,102 @@ function BookingsTable({ children }: { children: React.ReactNode }) {
   );
 }
 
+// ── Collect dialog ────────────────────────────────────────────────────────────
+const PAYMENT_METHODS: { value: ManualPaymentMethod; label: string }[] = [
+  { value: 'efectivo', label: 'Efectivo' },
+  { value: 'transferencia', label: 'Transferencia' },
+  { value: 'posnet', label: 'Posnet' },
+];
+
+const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
+
+function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [method, setMethod] = useState<ManualPaymentMethod | null>(null);
+  const due = amountDue(booking);
+
+  const mutation = useMutation({
+    // Deposit and balance are two separate records in the backend. If the second call fails,
+    // the refetch shows the deposit as paid and the row offers the remaining balance.
+    mutationFn: async (m: ManualPaymentMethod) => {
+      for (const kind of due?.kinds ?? []) await markPaid(booking.id, kind, m);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['all-bookings'] }),
+    onSuccess: onClose,
+  });
+
+  return (
+    <ModalPortal>
+      <DialogPanel onClose={onClose} labelledBy="collect-dialog-title">
+        <h3 id="collect-dialog-title" className={DIALOG_TITLE}>Cobrar</h3>
+        <p className={cn(MONO, 'mt-6 text-concrete')}>
+          <span className="text-paper">{booking.space.name}</span>
+          {' · '}{booking.slot.label}{' · '}{booking.customer.name}
+        </p>
+
+        <dl className={cn(MONO, 'mt-8 flex flex-col gap-2')}>
+          <div className="flex justify-between text-concrete">
+            <dt>Total</dt><dd>{pesos(booking.total_price)}</dd>
+          </div>
+          {booking.deposit_status === 'paid' && (
+            <div className="flex justify-between text-concrete">
+              <dt>Seña pagada</dt><dd>−{pesos(booking.deposit_amount)}</dd>
+            </div>
+          )}
+          <div className="flex justify-between border-t border-paper/10 pt-2 text-paper">
+            <dt>A cobrar</dt><dd>{pesos(due?.amount ?? 0)}</dd>
+          </div>
+        </dl>
+
+        <fieldset className="mt-8">
+          <legend className={LABEL}>Medio de pago</legend>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {PAYMENT_METHODS.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                aria-pressed={method === m.value}
+                onClick={() => setMethod(m.value)}
+                className={choiceClass(method === m.value)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        {mutation.error && <p role="alert" className={cn(ERROR_TEXT, 'mt-4')}>{mutation.error.message}</p>}
+
+        <div className="mt-8 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <button type="button" onClick={onClose} className={BTN_LINE}>Volver</button>
+          <button
+            type="button"
+            onClick={() => method && mutation.mutate(method)}
+            disabled={!method || !due || mutation.isPending}
+            className={BTN_PRIMARY}
+          >
+            {mutation.isPending ? 'Cobrando...' : 'Confirmar cobro'}
+          </button>
+        </div>
+      </DialogPanel>
+    </ModalPortal>
+  );
+}
+
 // ── Booking row ───────────────────────────────────────────────────────────────
 function BookingRow({
   booking,
   onCancel,
+  onCollect,
 }: {
   booking: BookingDetail;
   onCancel: (b: BookingDetail) => void;
+  onCollect: (b: BookingDetail) => void;
 }) {
   const status = STATUS_CONFIG[booking.status];
   const canCancel = booking.status === 'pending' || booking.status === 'confirmed';
+  const due = amountDue(booking);
+  const summary = paymentSummary(booking);
 
   return (
     <motion.tr
@@ -171,11 +259,18 @@ function BookingRow({
         {status.label}
       </td>
 
-      {/* Price + cancel */}
+      {/* Price + payment state */}
       <td className={cn(TD, MONO, 'whitespace-nowrap text-right text-paper')}>
         ${booking.total_price.toLocaleString('es-AR')}
+        {summary && <p className={cn('mt-1', due ? 'text-light' : 'text-concrete')}>{summary}</p>}
       </td>
       <td className={cn(TD, 'whitespace-nowrap text-right')}>
+        {due && (
+          <button type="button" onClick={() => onCollect(booking)} className={cn(BTN_PRIMARY, 'mb-3 h-9 px-4')}>
+            Cobrar ${due.amount.toLocaleString('es-AR')}
+          </button>
+        )}
+        {due && canCancel && <br />}
         {canCancel && (
           <button type="button" onClick={() => onCancel(booking)} className={BTN_LINE}>
             Cancelar
@@ -960,6 +1055,7 @@ export default function StaffPanelPage() {
   const [tab, setTab] = useState<Tab>('bookings');
   const [date, setDate] = useState(today);
   const [cancelTarget, setCancelTarget] = useState<BookingDetail | null>(null);
+  const [collectTarget, setCollectTarget] = useState<BookingDetail | null>(null);
   const [showManual, setShowManual] = useState(false);
 
   const { data: bookings, isLoading } = useQuery({
@@ -1172,7 +1268,7 @@ export default function StaffPanelPage() {
                           <AnimatePresence mode="popLayout">
                             <tbody>
                               {active.map((b) => (
-                                <BookingRow key={b.id} booking={b} onCancel={setCancelTarget} />
+                                <BookingRow key={b.id} booking={b} onCancel={setCancelTarget} onCollect={setCollectTarget} />
                               ))}
                             </tbody>
                           </AnimatePresence>
@@ -1187,7 +1283,7 @@ export default function StaffPanelPage() {
                         <BookingsTable>
                           <tbody>
                             {past.map((b) => (
-                              <BookingRow key={b.id} booking={b} onCancel={setCancelTarget} />
+                              <BookingRow key={b.id} booking={b} onCancel={setCancelTarget} onCollect={setCollectTarget} />
                             ))}
                           </tbody>
                         </BookingsTable>
@@ -1238,6 +1334,11 @@ export default function StaffPanelPage() {
             </DialogPanel>
           </ModalPortal>
         )}
+      </AnimatePresence>
+
+      {/* Collect dialog */}
+      <AnimatePresence>
+        {collectTarget && <CollectDialog booking={collectTarget} onClose={() => setCollectTarget(null)} />}
       </AnimatePresence>
 
       {/* Manual booking dialog */}

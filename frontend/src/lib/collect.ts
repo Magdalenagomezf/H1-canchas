@@ -1,0 +1,47 @@
+import type { BookingDetail, PaymentKind } from '../types';
+
+type Payable = Pick<
+  BookingDetail,
+  'status' | 'total_price' | 'deposit_amount' | 'deposit_status' | 'balance_amount' | 'balance_status' | 'batch'
+>;
+
+export interface AmountDue {
+  /** Parts to mark as paid, in order: the deposit always goes before the balance. */
+  kinds: PaymentKind[];
+  amount: number;
+}
+
+const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
+
+/** Maintenance blocks carry the space price but nobody pays for them. */
+const isChargeable = (b: Payable) => b.batch?.type !== 'maintenance';
+
+/**
+ * What staff still has to collect at the desk, or null when there is nothing to collect.
+ * Only confirmed bookings: a pending one is still inside its online payment hold.
+ */
+export function amountDue(b: Payable): AmountDue | null {
+  if (b.status !== 'confirmed' || !isChargeable(b)) return null;
+
+  const kinds: PaymentKind[] = [];
+  let amount = 0;
+  if (b.deposit_status === 'unpaid') {
+    kinds.push('deposit');
+    amount += b.deposit_amount;
+  }
+  if (b.balance_status === 'unpaid') {
+    kinds.push('balance');
+    amount += b.balance_amount;
+  }
+  return kinds.length ? { kinds, amount } : null;
+}
+
+/** One-line payment state for the staff table, or null when it does not apply. */
+export function paymentSummary(b: Payable): string | null {
+  if (b.status !== 'confirmed' || !isChargeable(b)) return null;
+
+  const due = amountDue(b);
+  if (!due) return 'Pagada';
+  if (b.deposit_status === 'paid') return `Seña paga · falta ${pesos(due.amount)}`;
+  return `Sin pagar · ${pesos(due.amount)}`;
+}

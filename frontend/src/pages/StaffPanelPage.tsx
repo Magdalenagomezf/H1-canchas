@@ -287,7 +287,7 @@ function CashClosePanel({ date }: { date: string }) {
           </tbody>
         </table>
         <p className={cn(MONO, 'mt-3 normal-case tracking-normal text-concrete')}>
-          En el cajón solo se cuenta el efectivo. Los demás medios se controlan contra el banco, el posnet y Mercado Pago.
+          Solo se cuenta el efectivo de la caja.
         </p>
       </section>
 
@@ -318,7 +318,7 @@ function CashClosePanel({ date }: { date: string }) {
       ) : (
         <section aria-labelledby="cash-close-form-title">
           <h3 id="cash-close-form-title" className={cn(MONO, 'mb-6 text-paper')}>Cerrar el día</h3>
-          <label htmlFor="counted-cash" className={LABEL}>Efectivo contado en el cajón</label>
+          <label htmlFor="counted-cash" className={LABEL}>Efectivo contado en la caja</label>
           <input
             id="counted-cash"
             type="text"

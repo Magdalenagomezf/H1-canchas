@@ -227,3 +227,49 @@ func TestCloseFlow_CloseAndCollectsNeverInterleave(t *testing.T) {
 			landed, day.Close.ExpectedCash, day.Totals[0].Total, want)
 	}
 }
+
+// An admin collect on a closed day racing with a receptionist's undo of the
+// same part: the undo must never wipe the collect out without a correction.
+// If the collect went through, the part ends paid.
+func TestCloseFlow_UndoCannotSlipPastAConcurrentCollect(t *testing.T) {
+	f := newCloseFlow(t)
+	ctx := context.Background()
+	if _, err := f.closes.Close(ctx, f.today, 0, nil, f.staff); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	const rounds = 40
+	for i := 0; i < rounds; i++ {
+		booking := seedPayableBooking(t)
+		var collectErr, undoErr error
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			collectErr = f.payments.MarkPaidManually(ctx, booking, domain.PaymentKindDeposit, domain.PaymentMethodCash, f.adminSaying("pagó tarde"))
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			undoErr = f.payments.MarkUnpaidManually(ctx, booking, domain.PaymentKindDeposit, f.receptionist())
+		}()
+		close(start)
+		wg.Wait()
+
+		if collectErr != nil {
+			t.Fatalf("round %d: collect: %v", i, collectErr)
+		}
+		if undoErr != nil && !errors.Is(undoErr, service.ErrDayClosed) {
+			t.Fatalf("round %d: undo: unexpected error %v", i, undoErr)
+		}
+		var status string
+		if err := testDB.Get(&status, `SELECT deposit_status FROM bookings WHERE id = $1`, booking); err != nil {
+			t.Fatalf("round %d: %v", i, err)
+		}
+		if status != domain.PaymentStatusPaid {
+			t.Fatalf("round %d: the receptionist's undo erased the admin's collect on a closed day (undo err: %v)", i, undoErr)
+		}
+	}
+}

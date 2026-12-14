@@ -373,10 +373,20 @@ func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64
 	}
 	defer tx.Rollback()
 
-	// Days come sorted, so two undos lock them in the same order.
+	// Today's lock comes first: a collect always lands on today and holds that
+	// lock until it commits, so the days read below include any collect of
+	// this part that was in flight. Every undo takes today first and then the
+	// sorted days, so two undos cannot deadlock.
 	var closes []*domain.CashClose
 	var reason string
 	if s.closedDays != nil {
+		today, err := s.closedDays.ArgToday(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("PaymentService.MarkUnpaidManually: %w", err)
+		}
+		if err := s.closedDays.LockDay(ctx, tx, today); err != nil {
+			return fmt.Errorf("PaymentService.MarkUnpaidManually: %w", err)
+		}
 		days, err := s.repo.ManualApprovedPaidDays(ctx, tx, bookingID, kind)
 		if err != nil {
 			return fmt.Errorf("PaymentService.MarkUnpaidManually: %w", err)

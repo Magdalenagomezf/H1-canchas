@@ -132,6 +132,7 @@ export interface CashClose {
   closed_by: number;
   closed_by_name: string;
   closed_at: string;
+  corrections: CashCloseCorrection[]; // admin changes after the close, oldest first
 }
 
 /** A day of the cash close (GET /admin/cash-close). `close` is null while the day is open. */
@@ -139,4 +140,25 @@ export interface CashDay {
   date: string;
   totals: MethodTotal[];
   close: CashClose | null;
+}
+
+export interface CloseAmounts {
+  expected_cash: number;
+  expected_transfer: number;
+  expected_posnet: number;
+  expected_mercado_pago: number;
+  counted_cash: number;
+}
+
+/** An admin change to a closed day: what changed, who, when and why. */
+export interface CashCloseCorrection {
+  kind: 'collect' | 'undo' | 'recount';
+  booking_id: number | null;
+  detail: string;
+  reason: string;
+  before: CloseAmounts;
+  after: CloseAmounts;
+  corrected_by: number;
+  corrected_by_name: string;
+  corrected_at: string;
 }

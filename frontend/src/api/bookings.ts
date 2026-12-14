@@ -37,10 +37,18 @@ export const cancelBooking = (id: number): Promise<{ message: string }> =>
 
 export type ManualPaymentMethod = 'efectivo' | 'transferencia' | 'posnet';
 
-/** Staff records a payment collected at the desk (PATCH /bookings/:id/payment). */
-export const markPaid = (id: number, kind: PaymentKind, method: ManualPaymentMethod): Promise<{ message: string }> =>
+/**
+ * Staff records a payment collected at the desk (PATCH /bookings/:id/payment).
+ * `reason` is required from an admin when today's cash is already closed.
+ */
+export const markPaid = (
+  id: number,
+  kind: PaymentKind,
+  method: ManualPaymentMethod,
+  reason?: string,
+): Promise<{ message: string }> =>
   apiClient
-    .patch<{ message: string }>(`/bookings/${id}/payment`, { kind, payment_status: 'paid', payment_method: method })
+    .patch<{ message: string }>(`/bookings/${id}/payment`, { kind, payment_status: 'paid', payment_method: method, reason })
     .then((r) => r.data);
 
 // ── Turnos fijos (profesores) y bloqueos por mantenimiento ────────────────────

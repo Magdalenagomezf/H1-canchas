@@ -231,3 +231,22 @@ test('the cash close reads a day by method and rejects invalid closes', async ()
   ).toBe(403);
   await customer.dispose();
 });
+
+// Same rule as above: never close or correct a real day, these also run against QA.
+test('the cash close recount is admin only and needs a closed day and a reason', async () => {
+  const neverClosed = '2001-01-01';
+  const noReason = await admin.patch('/admin/cash-close', { data: { date: neverClosed, counted_cash: 0, reason: ' ' } });
+  expect(noReason.status()).toBe(400);
+  expect((await noReason.json()).code).toBe('correction_reason_required');
+  expect(
+    (await admin.patch('/admin/cash-close', { data: { date: neverClosed, counted_cash: 0, reason: 'x' } })).status(),
+  ).toBe(404);
+  expect((await admin.patch('/admin/cash-close', { data: { date: neverClosed, reason: 'x' } })).status()).toBe(400);
+
+  const c = await registerCustomer('API Recount');
+  const customer = await loginAs(c.phone, c.password);
+  expect(
+    (await customer.patch('/admin/cash-close', { data: { date: neverClosed, counted_cash: 0, reason: 'x' } })).status(),
+  ).toBe(403);
+  await customer.dispose();
+});

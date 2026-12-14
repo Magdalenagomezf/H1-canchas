@@ -64,6 +64,9 @@ test('staff collects a manual booking in cash from the panel', async ({ page }) 
   await row.getByRole('button', { name: 'Cobrar $10.000' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('button', { name: 'Confirmar cobro' })).toBeDisabled();
+  // If someone already closed today's cash (QA is shared), the admin collects as a correction.
+  const todayCash = await (await admin.get(`/admin/cash-close?date=${today}`)).json();
+  if (todayCash.close) await dialog.getByLabel('Motivo de la corrección').fill('E2E: cobro de prueba');
   await dialog.getByRole('button', { name: 'Efectivo' }).click();
   await dialog.getByRole('button', { name: 'Confirmar cobro' }).click();
 

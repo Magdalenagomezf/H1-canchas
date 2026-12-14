@@ -21,7 +21,8 @@ import { SectionLabel } from '@/components/landing/SectionLabel';
 import { CONTAINER, EASE, MONO } from '@/components/landing/ui';
 import { shiftDate, toArgISO, TZ } from '@/lib/dates';
 import { amountDue, partAmount, payParts, paymentSummary } from '@/lib/collect';
-import { getCashDay, closeDay } from '../api/cashClose';
+import { getCashDay, closeDay, recountClose } from '../api/cashClose';
+import { ApiError } from '../api/client';
 import {
   METHOD_LABELS, cashDifference, changedAfterClose, differenceText, expectedOf, parseCountedCash,
 } from '@/lib/cashClose';
@@ -150,16 +151,33 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
   const pending = (amountDue(booking)?.kinds ?? []).filter((k) => !paid.includes(k));
   const pendingAmount = pending.reduce((sum, k) => sum + partAmount(booking, k), 0);
   const depositPaid = booking.deposit_status === 'paid' || paid.includes('deposit');
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const [reason, setReason] = useState('');
+
+  // Money collected now belongs to today. Once today's cash is closed only the
+  // admin collects, with a reason; the backend enforces it either way.
+  const todayISO = toArgISO(new Date());
+  const { data: todayCash } = useQuery({ queryKey: ['cash-close', todayISO], queryFn: () => getCashDay(todayISO) });
 
   const mutation = useMutation({
     mutationFn: (m: ManualPaymentMethod) =>
-      payParts(pending, (kind) => markPaid(booking.id, kind, m), (kind) => setPaid((p) => [...p, kind])),
+      payParts(
+        pending,
+        (kind) => markPaid(booking.id, kind, m, reason.trim() || undefined),
+        (kind) => setPaid((p) => [...p, kind]),
+      ),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['all-bookings'] });
       queryClient.invalidateQueries({ queryKey: ['cash-close'] });
     },
     onSuccess: onClose,
   });
+
+  const errorCode = mutation.error instanceof ApiError ? mutation.error.code : undefined;
+  const dayClosed = todayCash?.close != null || errorCode === 'day_closed' || errorCode === 'correction_reason_required';
+  const blocked = dayClosed && !isAdmin;
+  const needsReason = dayClosed && isAdmin;
 
   return (
     <ModalPortal>
@@ -201,14 +219,40 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
           </div>
         </fieldset>
 
-        {mutation.error && <p role="alert" className={cn(ERROR_TEXT, 'mt-4')}>{mutation.error.message}</p>}
+        {blocked && (
+          <p role="status" className={cn(ERROR_TEXT, 'mt-6')}>
+            La caja de hoy ya está cerrada. Pedile al admin que cargue este cobro.
+          </p>
+        )}
+
+        {needsReason && (
+          <div className="mt-8">
+            <p className={cn(MONO, 'mb-4 normal-case tracking-normal text-concrete')}>
+              La caja de hoy ya está cerrada: este cobro queda como corrección del cierre.
+            </p>
+            <label htmlFor="collect-reason" className={LABEL}>Motivo de la corrección</label>
+            <textarea
+              id="collect-reason"
+              rows={2}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Por ejemplo, pagó después del cierre"
+              className={cn(FIELD, 'resize-none')}
+            />
+          </div>
+        )}
+
+        {mutation.error && errorCode !== 'day_closed' && (
+          <p role="alert" className={cn(ERROR_TEXT, 'mt-4')}>{mutation.error.message}</p>
+        )}
 
         <div className="mt-8 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
           <button type="button" onClick={onClose} className={BTN_LINE}>Volver</button>
           <button
             type="button"
             onClick={() => method && mutation.mutate(method)}
-            disabled={!method || pending.length === 0 || mutation.isPending}
+            disabled={!method || pending.length === 0 || mutation.isPending || blocked || (needsReason && !reason.trim())}
             className={BTN_PRIMARY}
           >
             {mutation.isPending ? 'Cobrando...' : 'Confirmar cobro'}
@@ -224,11 +268,87 @@ function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
 }
 
+function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString('es-AR', {
+    day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ,
+  });
+}
+
+/** Admin correction of a closed day: recount the cash and refresh the expected amounts. */
+function RecountDialog({ date, counted, onClose }: { date: string; counted: number; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [text, setText] = useState(String(counted).replace('.', ','));
+  const [reason, setReason] = useState('');
+  const countedCash = parseCountedCash(text);
+
+  const mutation = useMutation({
+    mutationFn: () => recountClose(date, countedCash ?? 0, reason.trim()),
+    onSuccess: (day) => {
+      queryClient.setQueryData(['cash-close', date], day);
+      onClose();
+    },
+  });
+
+  return (
+    <ModalPortal>
+      <DialogPanel onClose={onClose} labelledBy="recount-title">
+        <h3 id="recount-title" className={DIALOG_TITLE}>Corregir cierre</h3>
+        <p className={cn(MONO, 'mt-6 text-concrete')}>
+          <span className="capitalize text-paper">{formatDate(date)}</span>
+        </p>
+        <p className="mt-6 text-base leading-relaxed text-paper/85">
+          Lo esperado se vuelve a calcular con los cobros de ese día, incluidos los que entraron después del cierre.
+        </p>
+
+        <label htmlFor="recount-cash" className={cn(LABEL, 'mt-8')}>Efectivo contado en la caja</label>
+        <input
+          id="recount-cash"
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          aria-invalid={countedCash === null}
+          className={FIELD}
+        />
+
+        <label htmlFor="recount-reason" className={cn(LABEL, 'mt-8')}>Motivo de la corrección</label>
+        <textarea
+          id="recount-reason"
+          rows={2}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="Por ejemplo, se recontó la caja"
+          className={cn(FIELD, 'resize-none')}
+        />
+
+        {mutation.error && <p role="alert" className={cn(ERROR_TEXT, 'mt-4')}>{mutation.error.message}</p>}
+
+        <div className="mt-8 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <button type="button" onClick={onClose} className={BTN_LINE}>Volver</button>
+          <button
+            type="button"
+            onClick={() => mutation.mutate()}
+            disabled={countedCash === null || !reason.trim() || mutation.isPending}
+            className={BTN_PRIMARY}
+          >
+            {mutation.isPending ? 'Guardando...' : 'Guardar corrección'}
+          </button>
+        </div>
+      </DialogPanel>
+    </ModalPortal>
+  );
+}
+
 function CashClosePanel({ date }: { date: string }) {
   const queryClient = useQueryClient();
   const [counted, setCounted] = useState('');
   const [notes, setNotes] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const [recounting, setRecounting] = useState(false);
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
 
   const { data: day, isLoading, error } = useQuery({
     queryKey: ['cash-close', date],
@@ -266,7 +386,7 @@ function CashClosePanel({ date }: { date: string }) {
     <div className="flex max-w-xl flex-col gap-10">
       <section aria-labelledby="cash-expected-title">
         <h3 id="cash-expected-title" className={cn(MONO, 'mb-4 text-paper')}>
-          {close ? 'Esperado al cerrar' : 'Lo que entró en el día'}
+          {!close ? 'Lo que entró en el día' : close.corrections.length > 0 ? 'Esperado (corregido)' : 'Esperado al cerrar'}
         </h3>
         <table className="w-full border-collapse text-left">
           <thead>
@@ -311,8 +431,32 @@ function CashClosePanel({ date }: { date: string }) {
           {close.notes && <p className="mt-6 text-base leading-relaxed text-paper/85">{close.notes}</p>}
           {changed.length > 0 && (
             <p role="status" className={cn(ERROR_TEXT, 'mt-6')}>
-              Después del cierre cambiaron cobros en {changed.map((m) => METHOD_LABELS[m]).join(', ')}. Avisale al admin.
+              Después del cierre cambiaron cobros en {changed.map((m) => METHOD_LABELS[m]).join(', ')}.{' '}
+              {isAdmin ? 'Corregí el cierre para sumarlos.' : 'Avisale al admin.'}
             </p>
+          )}
+
+          {close.corrections.length > 0 && (
+            <div className="mt-8 border-t border-paper/10 pt-6">
+              <h4 className={cn(MONO, 'text-light')}>Corregido</h4>
+              <ol className="mt-4 flex flex-col gap-4">
+                {close.corrections.map((c, i) => (
+                  <li key={i} className="text-base leading-relaxed">
+                    <p className="text-paper">{c.detail}</p>
+                    <p className="text-paper/85">Motivo: {c.reason}</p>
+                    <p className={cn(MONO, 'mt-1 text-concrete')}>
+                      {c.corrected_by_name} · {formatDateTime(c.corrected_at)}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {isAdmin && (
+            <button type="button" onClick={() => setRecounting(true)} className={cn(BTN_LINE, 'mt-8')}>
+              Corregir cierre
+            </button>
           )}
         </section>
       ) : (
@@ -360,6 +504,12 @@ function CashClosePanel({ date }: { date: string }) {
           </button>
         </section>
       )}
+
+      <AnimatePresence>
+        {recounting && close && (
+          <RecountDialog date={date} counted={close.counted_cash} onClose={() => setRecounting(false)} />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {confirming && countedCash !== null && (

@@ -80,6 +80,7 @@ func applyMigrations(db *sqlx.DB) error {
 		"009_add_confirmation_email_sent_at.sql",
 		"010_google_login.sql",
 		"011_password_reset_tokens.sql",
+		"012_payment_ledger.sql",
 	}
 
 	for _, f := range files {

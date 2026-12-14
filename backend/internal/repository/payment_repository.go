@@ -21,6 +21,8 @@ func NewPaymentRepository(db *sqlx.DB) *paymentRepo {
 }
 
 // Create inserta un intento de pago nuevo dentro de una transacción.
+// Un pago que nace aprobado (cobro manual) queda cobrado en ese momento:
+// paid_at lo pone la base, así todos los cobros usan el mismo reloj.
 func (r *paymentRepo) Create(ctx context.Context, tx database.Tx, p *domain.Payment) (int64, error) {
 	query := `
 		INSERT INTO payments (
@@ -31,10 +33,14 @@ func (r *paymentRepo) Create(ctx context.Context, tx database.Tx, p *domain.Paym
 			external_payment_id,
 			status,
 			amount,
-			raw_status_detail
+			raw_status_detail,
+			method,
+			recorded_by,
+			paid_at
 		)
 		VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8
+			$1, $2, $3, $4, $5, $6::varchar, $7, $8, $9, $10,
+			CASE WHEN $6::varchar = 'approved' THEN now() END
 		)
 		RETURNING id`
 
@@ -50,6 +56,8 @@ func (r *paymentRepo) Create(ctx context.Context, tx database.Tx, p *domain.Paym
 		p.Status,
 		p.Amount,
 		p.RawStatusDetail,
+		p.Method,
+		p.RecordedBy,
 	).Scan(&id)
 
 	if err != nil {
@@ -73,6 +81,9 @@ func (r *paymentRepo) GetByID(ctx context.Context, id int64) (*domain.Payment, e
 			status,
 			amount,
 			raw_status_detail,
+			method,
+			recorded_by,
+			paid_at,
 			created_at,
 			updated_at
 		FROM payments
@@ -111,6 +122,9 @@ func (r *paymentRepo) GetLatestByBookingID(ctx context.Context, bookingID int64,
 			status,
 			amount,
 			raw_status_detail,
+			method,
+			recorded_by,
+			paid_at,
 			created_at,
 			updated_at
 		FROM payments
@@ -135,15 +149,18 @@ func (r *paymentRepo) GetLatestByBookingID(ctx context.Context, bookingID int64,
 // externalPaymentID, si viene cargado, reemplaza el valor existente
 // (usado cuando el webhook confirma el ID de pago real de Mercado Pago).
 // Devuelve true si realmente modificó una fila.
+// La primera vez que el pago queda "approved" se anota paid_at; los
+// reintentos del mismo webhook no lo mueven.
 //
 // database.Tx solo expone QueryRowContext (no ExecContext), así que
 // se usa RETURNING id en vez de RowsAffected para detectar el "no-op".
 func (r *paymentRepo) UpdateStatus(ctx context.Context, tx database.Tx, id int64, status string, rawDetail *string, externalPaymentID *string) (bool, error) {
 	query := `
 		UPDATE payments
-		SET status = $1,
+		SET status = $1::varchar,
 			raw_status_detail = $2,
-			external_payment_id = COALESCE($3, external_payment_id)
+			external_payment_id = COALESCE($3, external_payment_id),
+			paid_at = COALESCE(paid_at, CASE WHEN $1::varchar = 'approved' THEN now() END)
 		WHERE id = $4
 		RETURNING id`
 
@@ -157,4 +174,28 @@ func (r *paymentRepo) UpdateStatus(ctx context.Context, tx database.Tx, id int64
 	}
 
 	return true, nil
+}
+
+// CancelManualApproved anula los cobros manuales aprobados de un tramo
+// (cuando el staff deshace un cobro), para que el cierre de caja deje de
+// contarlos. Las filas quedan como historial. No toca los de Mercado Pago.
+// Devuelve cuántas filas anuló.
+func (r *paymentRepo) CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error) {
+	query := `
+		WITH cancelled AS (
+			UPDATE payments
+			SET status = 'cancelled'
+			WHERE booking_id = $1
+			AND kind = $2
+			AND provider = 'manual'
+			AND status = 'approved'
+			RETURNING id
+		)
+		SELECT count(*) FROM cancelled`
+
+	var n int64
+	if err := tx.QueryRowContext(ctx, query, bookingID, kind).Scan(&n); err != nil {
+		return 0, fmt.Errorf("paymentRepo.CancelManualApproved: %w", err)
+	}
+	return n, nil
 }

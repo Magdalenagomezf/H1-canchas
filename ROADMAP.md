@@ -99,8 +99,12 @@ Decidido (2026-11-09, D5):
 
 **Hueco encontrado (2026-11-09):** los pagos manuales no guardan fecha ni hora. Cuando el staff marca un pago en efectivo, `bookings` guarda estado, medio y quién (`*_status`, `*_method`, `*_recorded_by`), pero no cuándo. Solo los pagos de Mercado Pago quedan con fecha en `payments`. Sin eso no hay cierre por día de cobro.
 
+**Corrección (2026-12-14):** los cobros manuales sí tenían fecha. Desde julio cada uno escribe una fila en `payments` (`created_at`). Lo que faltaba era el medio y quién cobró en esa fila, anular la fila al deshacer un cobro, que la fecha de Mercado Pago fuera la del pago y no la del link, y que el cobro y su fila se guardaran juntos.
+
+**Decidido (2026-12-14):** los cobros anteriores al registro quedan **fuera del cierre de caja**, porque son de prueba. Antes de inaugurar se vacía la base de PROD (ver E19).
+
 Tareas:
-- [ ] **Registro de cobros:** una fila por cada plata que entra (seña, saldo, consumo o venta de mostrador), con monto, medio, fecha y hora, y quién cobró. Se comparte con E6. Cambia cómo se guardan los pagos: migración propia y cuidado con los datos existentes.
+- [x] **Registro de cobros (2026-12-14):** una fila por cada plata que entra, con monto, medio, fecha y hora, y quién cobró (migración `012`). El cobro y su fila se guardan juntos; cobrar dos veces lo mismo (doble clic o dos recepcionistas a la vez) no duplica la fila, y deshacer un cobro anula su fila. Por ahora cubre seña y saldo: los consumos y la venta de mostrador se suman con E6.
 - [ ] Cierre del día: lo esperado por medio de pago, el efectivo contado por el recepcionista y la diferencia.
 - [ ] Revisión del cierre por el admin.
 - [ ] Bloqueo del día cerrado y correcciones del admin con registro.
@@ -157,6 +161,7 @@ D6 decidido (2026-11-09): las dos cosas, lo legal y lo técnico. Checklist armad
 - [ ] **Aviso de errores:** herramienta tipo Sentry en backend y frontend, para enterarse de un error con su detalle antes de que un cliente se queje.
 
 ### E19. Puesta en marcha
+- [ ] **Vaciar los datos de prueba de PROD** antes de cargar los reales (decidido el 2026-12-14): backup primero, y conservar lo que hace falta para arrancar (cuenta de admin, canchas y horarios). Con un script revisado, no a mano.
 - [ ] **Carga de datos reales en PROD:** canchas, horarios, precios (D9), productos (E6) y cuentas del staff con contraseñas fuertes.
 - [ ] **Guía corta para el recepcionista:** cómo reservar a mano, cobrar, cargar consumos y cerrar la caja.
 - [ ] **Plan B si la app se cae** en plena jornada: cómo se anotan las reservas y los cobros (aunque sea en una planilla) para cargarlos después.

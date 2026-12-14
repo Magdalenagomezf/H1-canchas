@@ -19,6 +19,7 @@ type PaymentRepo interface {
 	GetByID(ctx context.Context, id int64) (*domain.Payment, error)
 	GetLatestByBookingID(ctx context.Context, bookingID int64, kind string) (*domain.Payment, error)
 	UpdateStatus(ctx context.Context, tx database.Tx, id int64, status string, rawDetail *string, externalPaymentID *string) (bool, error)
+	CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error)
 }
 
 // BookingRepoForPayment es lo mínimo que el payment service necesita
@@ -27,8 +28,8 @@ type BookingRepoForPayment interface {
 	BeginTx(ctx context.Context) (database.Tx, error)
 	GetByID(ctx context.Context, id int64) (*domain.Booking, error)
 	ConfirmAfterPayment(ctx context.Context, tx database.Tx, bookingID int64, kind string) (bool, error)
-	MarkPaidManually(ctx context.Context, id int64, kind, method string, recordedBy int64) (bool, error)
-	MarkUnpaidManually(ctx context.Context, id int64, kind string) (bool, error)
+	MarkPaidManually(ctx context.Context, tx database.Tx, id int64, kind, method string, recordedBy int64) (bool, error)
+	MarkUnpaidManually(ctx context.Context, tx database.Tx, id int64, kind string) (bool, error)
 }
 
 // MercadoPagoClient es la porción de pkg/mercadopago que el service necesita.
@@ -149,6 +150,7 @@ func (s *PaymentService) GenerateForBooking(ctx context.Context, bookingID int64
 	}
 	defer tx.Rollback()
 
+	method := domain.PaymentMethodMercadoPago
 	payment := &domain.Payment{
 		BookingID:    bookingID,
 		Kind:         kind,
@@ -156,6 +158,7 @@ func (s *PaymentService) GenerateForBooking(ctx context.Context, bookingID int64
 		PreferenceID: &resp.ID,
 		Status:       domain.PaymentTxStatusPending,
 		Amount:       amount,
+		Method:       &method,
 	}
 	if _, err := s.repo.Create(ctx, tx, payment); err != nil {
 		return nil, fmt.Errorf("PaymentService.GenerateForBooking: %w", err)
@@ -271,34 +274,35 @@ func (s *PaymentService) MarkPaidManually(ctx context.Context, bookingID int64, 
 		return ErrPaymentAlreadyCompleted
 	}
 
-	// bookingRepo.MarkPaidManually takes no tx (frozen repository contract
-	// this phase), so it can't share a transaction with paymentRepo.Create.
-	// Flipping the booking status first means that if the audit-log insert
-	// below fails, the booking is still correctly marked paid — the safer
-	// failure mode than leaving money collected but unrecorded as paid.
-	updated, err := s.bookingRepo.MarkPaidManually(ctx, bookingID, kind, method, recordedByID)
+	// The booking flip and its ledger row share one transaction: the cash
+	// close must never see money marked paid without its row, or the reverse.
+	tx, err := s.bookingRepo.BeginTx(ctx)
+	if err != nil {
+		return fmt.Errorf("PaymentService.MarkPaidManually: abriendo tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	// The flip only applies to an unpaid part. The booking exists (read
+	// above), so false means another collect of the same part won the race.
+	updated, err := s.bookingRepo.MarkPaidManually(ctx, tx, bookingID, kind, method, recordedByID)
 	if err != nil {
 		return fmt.Errorf("PaymentService.MarkPaidManually: %w", err)
 	}
 	if !updated {
-		return ErrNotFound
+		return ErrPaymentAlreadyCompleted
 	}
-
-	tx, err := s.bookingRepo.BeginTx(ctx)
-	if err != nil {
-		return fmt.Errorf("PaymentService.MarkPaidManually: abriendo tx para auditoría: %w", err)
-	}
-	defer tx.Rollback()
 
 	payment := &domain.Payment{
-		BookingID: bookingID,
-		Kind:      kind,
-		Provider:  domain.PaymentProviderManual,
-		Status:    domain.PaymentTxStatusApproved,
-		Amount:    amount,
+		BookingID:  bookingID,
+		Kind:       kind,
+		Provider:   domain.PaymentProviderManual,
+		Status:     domain.PaymentTxStatusApproved,
+		Amount:     amount,
+		Method:     &method,
+		RecordedBy: &recordedByID,
 	}
 	if _, err := s.repo.Create(ctx, tx, payment); err != nil {
-		return fmt.Errorf("PaymentService.MarkPaidManually: registrando auditoría: %w", err)
+		return fmt.Errorf("PaymentService.MarkPaidManually: registrando cobro: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -309,7 +313,8 @@ func (s *PaymentService) MarkPaidManually(ctx context.Context, bookingID int64, 
 }
 
 // MarkUnpaidManually revierte un tramo marcado como pagado por error.
-// No genera fila de auditoría: revertir un error no es en sí un evento de pago.
+// En la misma transacción anula el cobro manual de ese tramo en payments,
+// para que el cierre de caja deje de contarlo (la fila queda como historial).
 func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64, kind string) error {
 	if !isValidPaymentKind(kind) {
 		return ErrInvalidPaymentKind
@@ -323,12 +328,26 @@ func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64
 		return ErrNotFound
 	}
 
-	updated, err := s.bookingRepo.MarkUnpaidManually(ctx, bookingID, kind)
+	tx, err := s.bookingRepo.BeginTx(ctx)
+	if err != nil {
+		return fmt.Errorf("PaymentService.MarkUnpaidManually: abriendo tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	updated, err := s.bookingRepo.MarkUnpaidManually(ctx, tx, bookingID, kind)
 	if err != nil {
 		return fmt.Errorf("PaymentService.MarkUnpaidManually: %w", err)
 	}
 	if !updated {
 		return ErrNotFound
+	}
+
+	if _, err := s.repo.CancelManualApproved(ctx, tx, bookingID, kind); err != nil {
+		return fmt.Errorf("PaymentService.MarkUnpaidManually: anulando cobro: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("PaymentService.MarkUnpaidManually: commit: %w", err)
 	}
 
 	return nil

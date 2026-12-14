@@ -17,6 +17,7 @@ type paymentTestRepo interface {
 	GetByID(ctx context.Context, id int64) (*domain.Payment, error)
 	GetLatestByBookingID(ctx context.Context, bookingID int64, kind string) (*domain.Payment, error)
 	UpdateStatus(ctx context.Context, tx database.Tx, id int64, status string, rawDetail *string, externalPaymentID *string) (bool, error)
+	CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error)
 }
 
 // beginTx opens a real transaction against testDB.
@@ -245,6 +246,181 @@ func TestPaymentRepo_UpdateStatus_ReturnsTrueAndUpdates(t *testing.T) {
 	}
 	if got.ExternalPaymentID == nil || *got.ExternalPaymentID != externalID {
 		t.Errorf("got external_payment_id %v, want %q", got.ExternalPaymentID, externalID)
+	}
+}
+
+// --- Ledger columns (migration 012) ---
+
+func TestPaymentRepo_Create_ManualApproved_StoresLedgerFields(t *testing.T) {
+	truncateAll(t)
+	repo := repository.NewPaymentRepository(testDB)
+
+	bookingID := seedBookingForPayment(t)
+	staffID := seedUser(t)
+	method := domain.PaymentMethodCash
+	before := time.Now().Add(-time.Second)
+
+	id := createPayment(t, repo, &domain.Payment{
+		BookingID:  bookingID,
+		Kind:       domain.PaymentKindBalance,
+		Provider:   domain.PaymentProviderManual,
+		Status:     domain.PaymentTxStatusApproved,
+		Amount:     850.0,
+		Method:     &method,
+		RecordedBy: &staffID,
+	})
+
+	got, err := repo.GetByID(context.Background(), id)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.Method == nil || *got.Method != method {
+		t.Errorf("got method %v, want %q", got.Method, method)
+	}
+	if got.RecordedBy == nil || *got.RecordedBy != staffID {
+		t.Errorf("got recorded_by %v, want %d", got.RecordedBy, staffID)
+	}
+	if got.PaidAt == nil || got.PaidAt.Before(before) || got.PaidAt.After(time.Now().Add(time.Second)) {
+		t.Errorf("got paid_at %v, want about now", got.PaidAt)
+	}
+}
+
+func TestPaymentRepo_Create_Pending_HasNoPaidAt(t *testing.T) {
+	truncateAll(t)
+	repo := repository.NewPaymentRepository(testDB)
+
+	bookingID := seedBookingForPayment(t)
+	method := domain.PaymentMethodMercadoPago
+	p := newPendingPayment(bookingID)
+	p.Method = &method
+	id := createPayment(t, repo, p)
+
+	got, err := repo.GetByID(context.Background(), id)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.PaidAt != nil {
+		t.Errorf("got paid_at %v, want nil for a pending payment", got.PaidAt)
+	}
+	if got.RecordedBy != nil {
+		t.Errorf("got recorded_by %v, want nil", got.RecordedBy)
+	}
+	if got.Method == nil || *got.Method != method {
+		t.Errorf("got method %v, want %q", got.Method, method)
+	}
+}
+
+func updateStatus(t *testing.T, repo paymentTestRepo, id int64, status string) {
+	t.Helper()
+	tx := beginTx(t)
+	if _, err := repo.UpdateStatus(context.Background(), tx, id, status, nil, nil); err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("UpdateStatus: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+}
+
+func TestPaymentRepo_UpdateStatus_SetsPaidAtOnceOnApproval(t *testing.T) {
+	truncateAll(t)
+	repo := repository.NewPaymentRepository(testDB)
+
+	bookingID := seedBookingForPayment(t)
+	id := createPayment(t, repo, newPendingPayment(bookingID))
+
+	updateStatus(t, repo, id, domain.PaymentTxStatusInProcess)
+	got, err := repo.GetByID(context.Background(), id)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.PaidAt != nil {
+		t.Fatalf("got paid_at %v after in_process, want nil", got.PaidAt)
+	}
+
+	updateStatus(t, repo, id, domain.PaymentTxStatusApproved)
+	first, err := repo.GetByID(context.Background(), id)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if first.PaidAt == nil {
+		t.Fatal("got nil paid_at after approval")
+	}
+
+	// Mercado Pago retries the same webhook: the collection time must not move.
+	time.Sleep(10 * time.Millisecond)
+	updateStatus(t, repo, id, domain.PaymentTxStatusApproved)
+	second, err := repo.GetByID(context.Background(), id)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if second.PaidAt == nil || !second.PaidAt.Equal(*first.PaidAt) {
+		t.Errorf("paid_at moved on retry: first %v, then %v", first.PaidAt, second.PaidAt)
+	}
+}
+
+func TestPaymentRepo_CancelManualApproved(t *testing.T) {
+	truncateAll(t)
+	repo := repository.NewPaymentRepository(testDB)
+
+	bookingID := seedBookingForPayment(t)
+	staffID := seedUser(t)
+	method := domain.PaymentMethodCash
+	manual := func(kind string) int64 {
+		return createPayment(t, repo, &domain.Payment{
+			BookingID: bookingID, Kind: kind, Provider: domain.PaymentProviderManual,
+			Status: domain.PaymentTxStatusApproved, Amount: 100, Method: &method, RecordedBy: &staffID,
+		})
+	}
+	depositID := manual(domain.PaymentKindDeposit)
+	balanceID := manual(domain.PaymentKindBalance)
+	mpID := createPayment(t, repo, newPendingPayment(bookingID))
+	updateStatus(t, repo, mpID, domain.PaymentTxStatusApproved)
+
+	tx := beginTx(t)
+	n, err := repo.CancelManualApproved(context.Background(), tx, bookingID, domain.PaymentKindDeposit)
+	if err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("CancelManualApproved: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	if n != 1 {
+		t.Errorf("cancelled %d rows, want 1", n)
+	}
+
+	wantStatus := map[int64]string{
+		depositID: domain.PaymentTxStatusCancelled,
+		balanceID: domain.PaymentTxStatusApproved, // other part untouched
+		mpID:      domain.PaymentTxStatusApproved, // Mercado Pago rows untouched
+	}
+	for id, want := range wantStatus {
+		got, err := repo.GetByID(context.Background(), id)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got.Status != want {
+			t.Errorf("payment %d: got status %q, want %q", id, got.Status, want)
+		}
+	}
+}
+
+func TestPaymentRepo_CancelManualApproved_NoneReturnsZero(t *testing.T) {
+	truncateAll(t)
+	repo := repository.NewPaymentRepository(testDB)
+
+	bookingID := seedBookingForPayment(t)
+
+	tx := beginTx(t)
+	n, err := repo.CancelManualApproved(context.Background(), tx, bookingID, domain.PaymentKindBalance)
+	_ = tx.Rollback()
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if n != 0 {
+		t.Errorf("cancelled %d rows, want 0", n)
 	}
 }
 

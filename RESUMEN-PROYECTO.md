@@ -367,7 +367,9 @@ Resueltos: bloqueo de canchas por fecha (implementado como booking batches de ti
 Recordatorios de la reserva y mails de cancelación y de vencimiento del hold. Reusa el `EmailSender` de `pkg/email` (el mismo del mail de confirmación).
 
 ### Migraciones
-Se aplican manualmente con `psql`, en orden: `001` → `011` (`005_add_payments`, `006_add_booking_batches`, `007_add_padbol_beach_voley_types`, `008_normalize_user_email`, `009_add_confirmation_email_sent_at`, `010_google_login`, `011_password_reset_tokens`).
+Se aplican manualmente con `psql`, en orden: `001` → `012` (`005_add_payments`, `006_add_booking_batches`, `007_add_padbol_beach_voley_types`, `008_normalize_user_email`, `009_add_confirmation_email_sent_at`, `010_google_login`, `011_password_reset_tokens`, `012_payment_ledger`).
+
+`012` agrega a `payments` las columnas `method`, `recorded_by` y `paid_at` (registro de cobros, E7). Es aditiva y no completa datos viejos: los cobros anteriores quedan con `paid_at` NULL y fuera del cierre de caja (son de prueba, decisión del 2026-12-14). Hay que aplicarla **antes** de deployar el backend del registro de cobros: sin las columnas, generar el link de Mercado Pago, el webhook y cobrar desde el panel responden 500. Correrla con `psql -v ON_ERROR_STOP=1 -f backend/migrations/012_payment_ledger.sql`.
 
 `011` crea la tabla `password_reset_tokens` (aditiva, no toca datos existentes). Hay que aplicarla **antes** de deployar el backend de restablecer contraseña: sin la tabla, pedir el link falla (el pedido responde 202 igual, pero el mail no sale) y confirmar responde 500.
 

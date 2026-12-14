@@ -21,8 +21,12 @@ import { SectionLabel } from '@/components/landing/SectionLabel';
 import { CONTAINER, EASE, MONO } from '@/components/landing/ui';
 import { shiftDate, toArgISO, TZ } from '@/lib/dates';
 import { amountDue, partAmount, payParts, paymentSummary } from '@/lib/collect';
+import { getCashDay, closeDay } from '../api/cashClose';
+import {
+  METHOD_LABELS, cashDifference, changedAfterClose, differenceText, expectedOf, parseCountedCash,
+} from '@/lib/cashClose';
 
-type Tab = 'bookings' | 'fixed' | 'spaces' | 'users';
+type Tab = 'bookings' | 'cash' | 'fixed' | 'spaces' | 'users';
 
 const WEEKDAYS_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const WEEKDAYS_LONG = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -150,7 +154,10 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
   const mutation = useMutation({
     mutationFn: (m: ManualPaymentMethod) =>
       payParts(pending, (kind) => markPaid(booking.id, kind, m), (kind) => setPaid((p) => [...p, kind])),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['all-bookings'] }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['cash-close'] });
+    },
     onSuccess: onClose,
   });
 
@@ -209,6 +216,190 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
         </div>
       </DialogPanel>
     </ModalPortal>
+  );
+}
+
+// ── Cash close ────────────────────────────────────────────────────────────────
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+}
+
+function CashClosePanel({ date }: { date: string }) {
+  const queryClient = useQueryClient();
+  const [counted, setCounted] = useState('');
+  const [notes, setNotes] = useState('');
+  const [confirming, setConfirming] = useState(false);
+
+  const { data: day, isLoading, error } = useQuery({
+    queryKey: ['cash-close', date],
+    queryFn: () => getCashDay(date),
+  });
+
+  const countedCash = parseCountedCash(counted);
+
+  const mutation = useMutation({
+    mutationFn: () => closeDay(date, countedCash ?? 0, notes.trim()),
+    onSuccess: (closed) => {
+      queryClient.setQueryData(['cash-close', date], closed);
+      setConfirming(false);
+      setCounted('');
+      setNotes('');
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['cash-close', date] }),
+  });
+
+  if (date > today) {
+    return <p className="max-w-md text-base leading-relaxed text-paper/85">Este día todavía no llegó: se cierra cuando termina.</p>;
+  }
+  if (isLoading) {
+    return <div aria-busy="true" aria-label="Cargando la caja" className="h-48 animate-pulse bg-graphite motion-reduce:animate-none" />;
+  }
+  if (error || !day) {
+    return <p role="alert" className={ERROR_TEXT}>{error?.message ?? 'No se pudo cargar la caja'}</p>;
+  }
+
+  const close = day.close;
+  const expectedCash = day.totals.find((t) => t.method === 'efectivo')?.total ?? 0;
+  const changed = close ? changedAfterClose(day.totals, close) : [];
+
+  return (
+    <div className="flex max-w-xl flex-col gap-10">
+      <section aria-labelledby="cash-expected-title">
+        <h3 id="cash-expected-title" className={cn(MONO, 'mb-4 text-paper')}>
+          {close ? 'Esperado al cerrar' : 'Lo que entró en el día'}
+        </h3>
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr>
+              <th scope="col" className={TH}>Medio</th>
+              <th scope="col" className={cn(TH, 'text-right')}>Cobros</th>
+              <th scope="col" className={cn(TH, 'text-right')}>Esperado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {day.totals.map((t) => (
+              <tr key={t.method} className="border-t border-paper/10 last:border-b">
+                <td className={TD}>{METHOD_LABELS[t.method]}</td>
+                <td className={cn(TD, MONO, 'text-right text-concrete')}>{close ? '—' : t.count}</td>
+                <td className={cn(TD, MONO, 'text-right')}>{pesos(close ? expectedOf(close, t.method) : t.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className={cn(MONO, 'mt-3 normal-case tracking-normal text-concrete')}>
+          En el cajón solo se cuenta el efectivo. Los demás medios se controlan contra el banco, el posnet y Mercado Pago.
+        </p>
+      </section>
+
+      {close ? (
+        <section aria-labelledby="cash-closed-title" className="border border-paper/10 p-6">
+          <h3 id="cash-closed-title" className={DIALOG_TITLE}>Día cerrado</h3>
+          <p className={cn(MONO, 'mt-4 text-concrete')}>
+            Por <span className="text-paper">{close.closed_by_name}</span> a las {formatTime(close.closed_at)}
+          </p>
+          <dl className={cn(MONO, 'mt-6 flex flex-col gap-2')}>
+            <div className="flex justify-between text-concrete">
+              <dt>Efectivo esperado</dt><dd>{pesos(close.expected_cash)}</dd>
+            </div>
+            <div className="flex justify-between text-concrete">
+              <dt>Efectivo contado</dt><dd>{pesos(close.counted_cash)}</dd>
+            </div>
+            <div className={cn('flex justify-between border-t border-paper/10 pt-2', close.cash_difference < 0 ? 'text-red-300' : 'text-paper')}>
+              <dt>Diferencia</dt><dd>{differenceText(close.cash_difference, pesos)}</dd>
+            </div>
+          </dl>
+          {close.notes && <p className="mt-6 text-base leading-relaxed text-paper/85">{close.notes}</p>}
+          {changed.length > 0 && (
+            <p role="status" className={cn(ERROR_TEXT, 'mt-6')}>
+              Después del cierre cambiaron cobros en {changed.map((m) => METHOD_LABELS[m]).join(', ')}. Avisale al admin.
+            </p>
+          )}
+        </section>
+      ) : (
+        <section aria-labelledby="cash-close-form-title">
+          <h3 id="cash-close-form-title" className={cn(MONO, 'mb-6 text-paper')}>Cerrar el día</h3>
+          <label htmlFor="counted-cash" className={LABEL}>Efectivo contado en el cajón</label>
+          <input
+            id="counted-cash"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="Ej: 45.000"
+            value={counted}
+            onChange={(e) => setCounted(e.target.value)}
+            aria-invalid={counted !== '' && countedCash === null}
+            aria-describedby="counted-cash-help"
+            className={FIELD}
+          />
+          <p id="counted-cash-help" className={cn(MONO, 'mt-2 normal-case tracking-normal', counted !== '' && countedCash === null ? 'text-red-300' : 'text-concrete')}>
+            {counted !== '' && countedCash === null
+              ? 'Escribí un monto, por ejemplo 45.000 o 45.000,50'
+              : countedCash !== null
+                ? differenceText(cashDifference(countedCash, expectedCash), pesos)
+                : `Esperado: ${pesos(expectedCash)}`}
+          </p>
+
+          <label htmlFor="close-notes" className={cn(LABEL, 'mt-8')}>Nota (opcional)</label>
+          <textarea
+            id="close-notes"
+            rows={2}
+            maxLength={500}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Por ejemplo, por qué falta plata"
+            className={cn(FIELD, 'resize-none')}
+          />
+
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            disabled={countedCash === null}
+            className={cn(BTN_PRIMARY, 'mt-8')}
+          >
+            Cerrar el día
+          </button>
+        </section>
+      )}
+
+      <AnimatePresence>
+        {confirming && countedCash !== null && (
+          <ModalPortal>
+            <DialogPanel onClose={() => setConfirming(false)} labelledBy="confirm-close-title">
+              <h3 id="confirm-close-title" className={DIALOG_TITLE}>¿Cerrar el día?</h3>
+              <p className={cn(MONO, 'mt-6 text-concrete')}>
+                <span className="capitalize text-paper">{formatDate(date)}</span>
+              </p>
+              <dl className={cn(MONO, 'mt-8 flex flex-col gap-2')}>
+                <div className="flex justify-between text-concrete">
+                  <dt>Efectivo esperado</dt><dd>{pesos(expectedCash)}</dd>
+                </div>
+                <div className="flex justify-between text-concrete">
+                  <dt>Efectivo contado</dt><dd>{pesos(countedCash)}</dd>
+                </div>
+                <div className="flex justify-between border-t border-paper/10 pt-2 text-paper">
+                  <dt>Diferencia</dt><dd>{differenceText(cashDifference(countedCash, expectedCash), pesos)}</dd>
+                </div>
+              </dl>
+              <p className="mt-6 text-base leading-relaxed text-paper/85">
+                Una vez cerrado no se puede cambiar. Si algo quedó mal, avisale al admin.
+              </p>
+              {mutation.error && <p role="alert" className={cn(ERROR_TEXT, 'mt-4')}>{mutation.error.message}</p>}
+              <div className="mt-8 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <button type="button" onClick={() => setConfirming(false)} className={BTN_LINE}>Volver</button>
+                <button
+                  type="button"
+                  onClick={() => mutation.mutate()}
+                  disabled={mutation.isPending}
+                  className={BTN_PRIMARY}
+                >
+                  {mutation.isPending ? 'Cerrando...' : 'Sí, cerrar'}
+                </button>
+              </div>
+            </DialogPanel>
+          </ModalPortal>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -1077,7 +1268,8 @@ export default function StaffPanelPage() {
   const past   = bookings?.filter((b) => b.status === 'cancelled' || b.status === 'completed') ?? [];
 
   const y = reduce ? 0 : 12;
-  const tabTitle = tab === 'bookings' ? 'Reservas del día' : tab === 'fixed' ? 'Turnos fijos y bloqueos' : tab === 'spaces' ? 'Canchas' : 'Usuarios';
+  const showDateNav = tab === 'bookings' || tab === 'cash';
+  const tabTitle = tab === 'bookings' ? 'Reservas del día' : tab === 'cash' ? 'Cierre de caja' : tab === 'fixed' ? 'Turnos fijos y bloqueos' : tab === 'spaces' ? 'Canchas' : 'Usuarios';
   const iconButtonClass =
     'inline-flex size-10 shrink-0 items-center justify-center border border-paper/15 text-paper outline-none transition-colors hover:border-paper/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper';
 
@@ -1114,7 +1306,7 @@ export default function StaffPanelPage() {
               transition={{ duration: 0.7, ease: EASE, delay: 0.3 }}
             >
               <span className="text-paper">{isAdmin ? 'Panel de administración' : 'Panel de recepción'}</span>
-              {tab === 'bookings' && (
+              {showDateNav && (
                 <>
                   <span> · </span>
                   <span className="capitalize">{formatDate(date)}</span>
@@ -1128,10 +1320,11 @@ export default function StaffPanelPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: EASE, delay: 0.4 }}
             >
-              {/* Tabs — reservas + turnos fijos para todo el staff; canchas + usuarios solo admin */}
+              {/* Tabs — reservas, caja y turnos fijos para todo el staff; canchas + usuarios solo admin */}
               <div role="group" aria-label="Secciones del panel" className="flex flex-wrap gap-x-8 gap-y-4">
                 {([
                   { key: 'bookings', label: 'Reservas' },
+                  { key: 'cash',     label: 'Caja' },
                   { key: 'fixed',    label: 'Turnos fijos' },
                   ...(isAdmin ? [
                     { key: 'spaces', label: 'Canchas' },
@@ -1178,8 +1371,8 @@ export default function StaffPanelPage() {
                 )}
               </div>
 
-              {/* Date nav — solo en tab reservas */}
-              {tab === 'bookings' && <div className="mt-8 flex flex-wrap items-center gap-3">
+              {/* Date nav — reservas y caja */}
+              {showDateNav && <div className="mt-8 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   aria-label="Día anterior"
@@ -1224,6 +1417,7 @@ export default function StaffPanelPage() {
                 {tab === 'spaces' && <SpacesPanel />}
                 {tab === 'users'  && <UsersPanel />}
                 {tab === 'fixed'  && <FixedSlotsPanel defaultDate={date} />}
+                {tab === 'cash'   && <CashClosePanel key={date} date={date} />}
 
                 {/* Bookings content */}
                 {tab === 'bookings' && <>

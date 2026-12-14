@@ -18,8 +18,8 @@ type bookingPaymentTestRepo interface {
 	GetByID(ctx context.Context, id int64) (*domain.Booking, error)
 	UpdateStatus(ctx context.Context, id int64, status string) (bool, error)
 	ConfirmAfterPayment(ctx context.Context, tx database.Tx, bookingID int64, kind string) (bool, error)
-	MarkPaidManually(ctx context.Context, id int64, kind, method string, recordedBy int64) (bool, error)
-	MarkUnpaidManually(ctx context.Context, id int64, kind string) (bool, error)
+	MarkPaidManually(ctx context.Context, tx database.Tx, id int64, kind, method string, recordedBy int64) (bool, error)
+	MarkUnpaidManually(ctx context.Context, tx database.Tx, id int64, kind string) (bool, error)
 	ExpirePendingBookings(ctx context.Context, spaceID, slotID int64, date time.Time) (int64, error)
 	ExpireAllStalePending(ctx context.Context) (int64, error)
 }
@@ -33,6 +33,36 @@ func setExpiresAt(t *testing.T, bookingID int64, expiresAt *time.Time) {
 	if err != nil {
 		t.Fatalf("setExpiresAt: %v", err)
 	}
+}
+
+// markPaid runs MarkPaidManually in its own committed transaction.
+func markPaid(t *testing.T, repo bookingPaymentTestRepo, id int64, kind, method string, recordedBy int64) (bool, error) {
+	t.Helper()
+	tx, err := repo.BeginTx(context.Background())
+	if err != nil {
+		t.Fatalf("BeginTx: %v", err)
+	}
+	defer tx.Rollback()
+	updated, err := repo.MarkPaidManually(context.Background(), tx, id, kind, method, recordedBy)
+	if err != nil {
+		return false, err
+	}
+	return updated, tx.Commit()
+}
+
+// markUnpaid runs MarkUnpaidManually in its own committed transaction.
+func markUnpaid(t *testing.T, repo bookingPaymentTestRepo, id int64, kind string) (bool, error) {
+	t.Helper()
+	tx, err := repo.BeginTx(context.Background())
+	if err != nil {
+		t.Fatalf("BeginTx: %v", err)
+	}
+	defer tx.Rollback()
+	updated, err := repo.MarkUnpaidManually(context.Background(), tx, id, kind)
+	if err != nil {
+		return false, err
+	}
+	return updated, tx.Commit()
 }
 
 // --- ConfirmAfterPayment ---
@@ -200,7 +230,7 @@ func TestBookingRepo_MarkPaidManually_Deposit_SetsFields(t *testing.T) {
 	slotID := seedSlot(t, spaceID)
 	id := createBooking(t, repo, newPendingBooking(spaceID, slotID, userID))
 
-	updated, err := repo.MarkPaidManually(context.Background(), id, domain.PaymentKindDeposit, domain.PaymentMethodCash, staffID)
+	updated, err := markPaid(t, repo, id, domain.PaymentKindDeposit, domain.PaymentMethodCash, staffID)
 	if err != nil {
 		t.Fatalf("MarkPaidManually: %v", err)
 	}
@@ -243,7 +273,7 @@ func TestBookingRepo_MarkPaidManually_Balance_SetsFields(t *testing.T) {
 	slotID := seedSlot(t, spaceID)
 	id := createBooking(t, repo, newPendingBooking(spaceID, slotID, userID))
 
-	updated, err := repo.MarkPaidManually(context.Background(), id, domain.PaymentKindBalance, domain.PaymentMethodPosnet, staffID)
+	updated, err := markPaid(t, repo, id, domain.PaymentKindBalance, domain.PaymentMethodPosnet, staffID)
 	if err != nil {
 		t.Fatalf("MarkPaidManually: %v", err)
 	}
@@ -277,13 +307,103 @@ func TestBookingRepo_MarkPaidManually_ReturnsFalseOnMiss(t *testing.T) {
 	truncateAll(t)
 	repo := repository.NewBookingRepository(testDB)
 
-	updated, err := repo.MarkPaidManually(context.Background(), 99999, domain.PaymentKindDeposit, domain.PaymentMethodCash, 1)
+	updated, err := markPaid(t, repo, 99999, domain.PaymentKindDeposit, domain.PaymentMethodCash, 1)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if updated {
 		t.Error("expected false, got true")
+	}
+}
+
+func TestBookingRepo_MarkPaidManually_AlreadyPaidReturnsFalse(t *testing.T) {
+	truncateAll(t)
+	repo := repository.NewBookingRepository(testDB)
+
+	userID := seedUser(t)
+	firstStaff := seedUser(t)
+	secondStaff := seedUser(t)
+	spaceID := seedSpace(t)
+	slotID := seedSlot(t, spaceID)
+	id := createBooking(t, repo, newPendingBooking(spaceID, slotID, userID))
+
+	if _, err := markPaid(t, repo, id, domain.PaymentKindBalance, domain.PaymentMethodCash, firstStaff); err != nil {
+		t.Fatalf("first MarkPaidManually: %v", err)
+	}
+	updated, err := markPaid(t, repo, id, domain.PaymentKindBalance, domain.PaymentMethodPosnet, secondStaff)
+	if err != nil {
+		t.Fatalf("second MarkPaidManually: %v", err)
+	}
+	if updated {
+		t.Error("expected false for an already-paid part, got true")
+	}
+
+	got, err := repo.GetByID(context.Background(), id)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// The first collection stands: method and collector are not overwritten.
+	if got.BalanceMethod == nil || *got.BalanceMethod != domain.PaymentMethodCash {
+		t.Errorf("got balance_method %v, want %q", got.BalanceMethod, domain.PaymentMethodCash)
+	}
+	if got.BalanceRecordedBy == nil || *got.BalanceRecordedBy != firstStaff {
+		t.Errorf("got balance_recorded_by %v, want %d", got.BalanceRecordedBy, firstStaff)
+	}
+}
+
+// Two receptionists collect the same part at once: the row lock makes the
+// second conditional update see the first one's commit, so only one wins.
+func TestBookingRepo_MarkPaidManually_ConcurrentCollectOnlyOneWins(t *testing.T) {
+	truncateAll(t)
+	repo := repository.NewBookingRepository(testDB)
+
+	userID := seedUser(t)
+	staffID := seedUser(t)
+	spaceID := seedSpace(t)
+	slotID := seedSlot(t, spaceID)
+	id := createBooking(t, repo, newPendingBooking(spaceID, slotID, userID))
+
+	const attempts = 5
+	results := make(chan bool, attempts)
+	errs := make(chan error, attempts)
+	start := make(chan struct{})
+	for i := 0; i < attempts; i++ {
+		go func() {
+			<-start
+			tx, err := repo.BeginTx(context.Background())
+			if err != nil {
+				errs <- err
+				return
+			}
+			defer tx.Rollback()
+			updated, err := repo.MarkPaidManually(context.Background(), tx, id, domain.PaymentKindDeposit, domain.PaymentMethodCash, staffID)
+			if err != nil {
+				errs <- err
+				return
+			}
+			if err := tx.Commit(); err != nil {
+				errs <- err
+				return
+			}
+			results <- updated
+		}()
+	}
+	close(start)
+
+	wins := 0
+	for i := 0; i < attempts; i++ {
+		select {
+		case err := <-errs:
+			t.Fatalf("MarkPaidManually: %v", err)
+		case updated := <-results:
+			if updated {
+				wins++
+			}
+		}
+	}
+	if wins != 1 {
+		t.Errorf("got %d successful collects, want exactly 1", wins)
 	}
 }
 
@@ -297,11 +417,11 @@ func TestBookingRepo_MarkUnpaidManually_Deposit_ClearsFields(t *testing.T) {
 	slotID := seedSlot(t, spaceID)
 	id := createBooking(t, repo, newPendingBooking(spaceID, slotID, userID))
 
-	if _, err := repo.MarkPaidManually(context.Background(), id, domain.PaymentKindDeposit, domain.PaymentMethodTransfer, staffID); err != nil {
+	if _, err := markPaid(t, repo, id, domain.PaymentKindDeposit, domain.PaymentMethodTransfer, staffID); err != nil {
 		t.Fatalf("MarkPaidManually: %v", err)
 	}
 
-	updated, err := repo.MarkUnpaidManually(context.Background(), id, domain.PaymentKindDeposit)
+	updated, err := markUnpaid(t, repo, id, domain.PaymentKindDeposit)
 	if err != nil {
 		t.Fatalf("MarkUnpaidManually: %v", err)
 	}
@@ -334,11 +454,11 @@ func TestBookingRepo_MarkUnpaidManually_Balance_ClearsFields(t *testing.T) {
 	slotID := seedSlot(t, spaceID)
 	id := createBooking(t, repo, newPendingBooking(spaceID, slotID, userID))
 
-	if _, err := repo.MarkPaidManually(context.Background(), id, domain.PaymentKindBalance, domain.PaymentMethodTransfer, staffID); err != nil {
+	if _, err := markPaid(t, repo, id, domain.PaymentKindBalance, domain.PaymentMethodTransfer, staffID); err != nil {
 		t.Fatalf("MarkPaidManually: %v", err)
 	}
 
-	updated, err := repo.MarkUnpaidManually(context.Background(), id, domain.PaymentKindBalance)
+	updated, err := markUnpaid(t, repo, id, domain.PaymentKindBalance)
 	if err != nil {
 		t.Fatalf("MarkUnpaidManually: %v", err)
 	}
@@ -365,7 +485,7 @@ func TestBookingRepo_MarkUnpaidManually_ReturnsFalseOnMiss(t *testing.T) {
 	truncateAll(t)
 	repo := repository.NewBookingRepository(testDB)
 
-	updated, err := repo.MarkUnpaidManually(context.Background(), 99999, domain.PaymentKindDeposit)
+	updated, err := markUnpaid(t, repo, 99999, domain.PaymentKindDeposit)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

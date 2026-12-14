@@ -32,7 +32,28 @@ type mockPaymentRepo struct {
 	getByIDFn              func(ctx context.Context, id int64) (*domain.Payment, error)
 	getLatestByBookingIDFn func(ctx context.Context, bookingID int64, kind string) (*domain.Payment, error)
 	updateStatusFn         func(ctx context.Context, tx database.Tx, id int64, status string, rawDetail, externalPaymentID *string) (bool, error)
+	cancelManualFn         func(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error)
 	callLog                []string
+}
+
+func (m *mockPaymentRepo) CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error) {
+	m.callLog = append(m.callLog, "paymentRepo.CancelManualApproved")
+	if m.cancelManualFn != nil {
+		return m.cancelManualFn(ctx, tx, bookingID, kind)
+	}
+	return 1, nil
+}
+
+// recordingTx is a database.Tx that remembers whether it was committed,
+// so tests can check that a failed step leaves nothing written.
+type recordingTx struct {
+	mockTx
+	committed bool
+}
+
+func (r *recordingTx) Commit() error {
+	r.committed = true
+	return r.mockTx.Commit()
 }
 
 func (m *mockPaymentRepo) Create(ctx context.Context, tx database.Tx, p *domain.Payment) (int64, error) {
@@ -67,16 +88,18 @@ type mockBookingRepoForPayment struct {
 	beginTxFn             func(ctx context.Context) (database.Tx, error)
 	getByIDFn             func(ctx context.Context, id int64) (*domain.Booking, error)
 	confirmAfterPaymentFn func(ctx context.Context, tx database.Tx, bookingID int64, kind string) (bool, error)
-	markPaidManuallyFn    func(ctx context.Context, id int64, kind, method string, recordedBy int64) (bool, error)
-	markUnpaidManuallyFn  func(ctx context.Context, id int64, kind string) (bool, error)
+	markPaidManuallyFn    func(ctx context.Context, tx database.Tx, id int64, kind, method string, recordedBy int64) (bool, error)
+	markUnpaidManuallyFn  func(ctx context.Context, tx database.Tx, id int64, kind string) (bool, error)
 	callLog               []string
+	tx                    *recordingTx
 }
 
 func (m *mockBookingRepoForPayment) BeginTx(ctx context.Context) (database.Tx, error) {
 	if m.beginTxFn != nil {
 		return m.beginTxFn(ctx)
 	}
-	return &mockTx{}, nil
+	m.tx = &recordingTx{}
+	return m.tx, nil
 }
 func (m *mockBookingRepoForPayment) GetByID(ctx context.Context, id int64) (*domain.Booking, error) {
 	if m.getByIDFn != nil {
@@ -91,18 +114,24 @@ func (m *mockBookingRepoForPayment) ConfirmAfterPayment(ctx context.Context, tx 
 	}
 	return true, nil
 }
-func (m *mockBookingRepoForPayment) MarkPaidManually(ctx context.Context, id int64, kind, method string, recordedBy int64) (bool, error) {
+func (m *mockBookingRepoForPayment) MarkPaidManually(ctx context.Context, tx database.Tx, id int64, kind, method string, recordedBy int64) (bool, error) {
 	m.callLog = append(m.callLog, "bookingRepo.MarkPaidManually")
 	if m.markPaidManuallyFn != nil {
-		return m.markPaidManuallyFn(ctx, id, kind, method, recordedBy)
+		return m.markPaidManuallyFn(ctx, tx, id, kind, method, recordedBy)
 	}
 	return true, nil
 }
-func (m *mockBookingRepoForPayment) MarkUnpaidManually(ctx context.Context, id int64, kind string) (bool, error) {
+func (m *mockBookingRepoForPayment) MarkUnpaidManually(ctx context.Context, tx database.Tx, id int64, kind string) (bool, error) {
+	m.callLog = append(m.callLog, "bookingRepo.MarkUnpaidManually")
 	if m.markUnpaidManuallyFn != nil {
-		return m.markUnpaidManuallyFn(ctx, id, kind)
+		return m.markUnpaidManuallyFn(ctx, tx, id, kind)
 	}
 	return true, nil
+}
+
+// committed reports whether the last transaction the service opened was committed.
+func (m *mockBookingRepoForPayment) committed() bool {
+	return m.tx != nil && m.tx.committed
 }
 
 // mockMercadoPagoClient implements MercadoPagoClient for unit tests.
@@ -326,6 +355,12 @@ func TestPaymentService_GenerateForBooking_HappyPath_OwnerOrStaff(t *testing.T) 
 			if createdPayment.Provider != domain.PaymentProviderMercadoPago {
 				t.Errorf("got provider %q, want mercadopago", createdPayment.Provider)
 			}
+			if createdPayment.Method == nil || *createdPayment.Method != domain.PaymentMethodMercadoPago {
+				t.Errorf("got method %v, want %q", createdPayment.Method, domain.PaymentMethodMercadoPago)
+			}
+			if createdPayment.RecordedBy != nil {
+				t.Errorf("got recorded_by %v, want nil for Mercado Pago", createdPayment.RecordedBy)
+			}
 
 			if len(mp.callLog) != 1 || mp.callLog[0] != "mp.CreatePreference" {
 				t.Fatalf("expected mp.CreatePreference to be called once, got %v", mp.callLog)
@@ -531,16 +566,25 @@ func TestPaymentService_MarkPaidManually_AlreadyPaid(t *testing.T) {
 	}
 }
 
-func TestPaymentService_MarkPaidManually_BookingRepoReturnsFalse(t *testing.T) {
+// The booking read said unpaid, but another collect won the race: the
+// conditional flip changes nothing, so no second ledger row is written.
+func TestPaymentService_MarkPaidManually_LostRace_NoSecondRow(t *testing.T) {
 	bookingRepo := &mockBookingRepoForPayment{
 		getByIDFn:          func(_ context.Context, _ int64) (*domain.Booking, error) { return payableBooking(), nil },
-		markPaidManuallyFn: func(_ context.Context, _ int64, _, _ string, _ int64) (bool, error) { return false, nil },
+		markPaidManuallyFn: func(_ context.Context, _ database.Tx, _ int64, _, _ string, _ int64) (bool, error) { return false, nil },
 	}
-	svc := newPaymentSvc(&mockPaymentRepo{}, bookingRepo, &mockMercadoPagoClient{})
+	paymentRepo := &mockPaymentRepo{}
+	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
 	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, 1)
-	if !errors.Is(err, ErrNotFound) {
-		t.Errorf("got %v, want ErrNotFound", err)
+	if !errors.Is(err, ErrPaymentAlreadyCompleted) {
+		t.Errorf("got %v, want ErrPaymentAlreadyCompleted", err)
+	}
+	if len(paymentRepo.callLog) != 0 {
+		t.Errorf("expected no ledger row, got calls %v", paymentRepo.callLog)
+	}
+	if bookingRepo.committed() {
+		t.Error("expected the transaction not to be committed")
 	}
 }
 
@@ -580,24 +624,35 @@ func TestPaymentService_MarkPaidManually_HappyPath_OrderOfWrites(t *testing.T) {
 	if createdPayment.Amount != 150 {
 		t.Errorf("got amount %v, want 150 (deposit amount)", createdPayment.Amount)
 	}
+	if createdPayment.Method == nil || *createdPayment.Method != domain.PaymentMethodCash {
+		t.Errorf("got method %v, want %q", createdPayment.Method, domain.PaymentMethodCash)
+	}
+	if createdPayment.RecordedBy == nil || *createdPayment.RecordedBy != 42 {
+		t.Errorf("got recorded_by %v, want 42", createdPayment.RecordedBy)
+	}
+	if !bookingRepo.committed() {
+		t.Error("expected the transaction to be committed")
+	}
 }
 
-func TestPaymentService_MarkPaidManually_AuditInsertFailureDoesNotRollBackBookingFlip(t *testing.T) {
+// The booking flip and its ledger row share one transaction: if the row
+// cannot be written, the flip is rolled back too.
+func TestPaymentService_MarkPaidManually_LedgerFailureRollsBackFlip(t *testing.T) {
 	bookingRepo := &mockBookingRepoForPayment{
 		getByIDFn: func(_ context.Context, _ int64) (*domain.Booking, error) { return payableBooking(), nil },
 	}
-	auditErr := errors.New("audit insert failed")
+	ledgerErr := errors.New("ledger insert failed")
 	paymentRepo := &mockPaymentRepo{
-		createFn: func(_ context.Context, _ database.Tx, _ *domain.Payment) (int64, error) { return 0, auditErr },
+		createFn: func(_ context.Context, _ database.Tx, _ *domain.Payment) (int64, error) { return 0, ledgerErr },
 	}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
 	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, 42)
-	if err == nil {
-		t.Fatal("expected error from failed audit insert, got nil")
+	if !errors.Is(err, ledgerErr) {
+		t.Fatalf("got %v, want the ledger error", err)
 	}
-	if len(bookingRepo.callLog) != 1 || bookingRepo.callLog[0] != "bookingRepo.MarkPaidManually" {
-		t.Errorf("expected bookingRepo.MarkPaidManually to have already run, got %v", bookingRepo.callLog)
+	if bookingRepo.committed() {
+		t.Error("expected the transaction not to be committed")
 	}
 }
 
@@ -627,29 +682,68 @@ func TestPaymentService_MarkUnpaidManually_BookingNotFound(t *testing.T) {
 func TestPaymentService_MarkUnpaidManually_RepoReturnsFalse(t *testing.T) {
 	bookingRepo := &mockBookingRepoForPayment{
 		getByIDFn:            func(_ context.Context, _ int64) (*domain.Booking, error) { return payableBooking(), nil },
-		markUnpaidManuallyFn: func(_ context.Context, _ int64, _ string) (bool, error) { return false, nil },
+		markUnpaidManuallyFn: func(_ context.Context, _ database.Tx, _ int64, _ string) (bool, error) { return false, nil },
 	}
-	svc := newPaymentSvc(&mockPaymentRepo{}, bookingRepo, &mockMercadoPagoClient{})
+	paymentRepo := &mockPaymentRepo{}
+	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
 	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit)
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want ErrNotFound", err)
 	}
+	if len(paymentRepo.callLog) != 0 {
+		t.Errorf("expected no ledger change, got calls %v", paymentRepo.callLog)
+	}
+	if bookingRepo.committed() {
+		t.Error("expected the transaction not to be committed")
+	}
 }
 
-func TestPaymentService_MarkUnpaidManually_HappyPath(t *testing.T) {
+func TestPaymentService_MarkUnpaidManually_HappyPath_CancelsLedgerRow(t *testing.T) {
 	bookingRepo := &mockBookingRepoForPayment{
 		getByIDFn: func(_ context.Context, _ int64) (*domain.Booking, error) { return payableBooking(), nil },
 	}
-	paymentRepo := &mockPaymentRepo{}
+	var gotBookingID int64
+	var gotKind string
+	paymentRepo := &mockPaymentRepo{
+		cancelManualFn: func(_ context.Context, _ database.Tx, bookingID int64, kind string) (int64, error) {
+			gotBookingID, gotKind = bookingID, kind
+			return 1, nil
+		},
+	}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
 	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(paymentRepo.callLog) != 0 {
-		t.Errorf("expected no audit row on unmark, got calls %v", paymentRepo.callLog)
+	if len(paymentRepo.callLog) != 1 || paymentRepo.callLog[0] != "paymentRepo.CancelManualApproved" {
+		t.Fatalf("expected the ledger row to be cancelled, got calls %v", paymentRepo.callLog)
+	}
+	if gotBookingID != 1 || gotKind != domain.PaymentKindDeposit {
+		t.Errorf("cancelled booking %d kind %q, want 1 deposit", gotBookingID, gotKind)
+	}
+	if !bookingRepo.committed() {
+		t.Error("expected the transaction to be committed")
+	}
+}
+
+func TestPaymentService_MarkUnpaidManually_CancelFailureRollsBackRevert(t *testing.T) {
+	bookingRepo := &mockBookingRepoForPayment{
+		getByIDFn: func(_ context.Context, _ int64) (*domain.Booking, error) { return payableBooking(), nil },
+	}
+	cancelErr := errors.New("cancel failed")
+	paymentRepo := &mockPaymentRepo{
+		cancelManualFn: func(_ context.Context, _ database.Tx, _ int64, _ string) (int64, error) { return 0, cancelErr },
+	}
+	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
+
+	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit)
+	if !errors.Is(err, cancelErr) {
+		t.Fatalf("got %v, want the cancel error", err)
+	}
+	if bookingRepo.committed() {
+		t.Error("expected the transaction not to be committed")
 	}
 }
 

@@ -71,7 +71,7 @@ CI (`.github/workflows/ci.yml`) runs on every PR and push to `main`: backend `go
 
 Deploys go only through `.github/workflows/deploy.yml`, triggered when CI passes on `main`: deploy to QA → smoke → API integration → E2E against QA → manual approval (GitHub environment `production`) → deploy to PROD → smoke. Each run deploys the commit CI verified (Render deploy hook with `ref=<sha>`, Vercel CLI from a checkout of that commit); provider auto-deploys are off. Setup, migrations, promotion and rollback: `docs/DEPLOY.md`.
 
-There is no migration runner wired into the app — migrations in `backend/migrations/` must be applied manually against the PostgreSQL database (e.g. with `psql`). Run them in order (001 → 011).
+There is no migration runner wired into the app — migrations in `backend/migrations/` must be applied manually against the PostgreSQL database (e.g. with `psql`). Run them in order (001 → 012).
 
 ## Environment
 
@@ -109,6 +109,8 @@ The app is a REST API (Gin) for booking sports courts ("canchas") and event spac
 Online bookings start as `pending` with a hold (`expires_at`, default 20 min) to pay the deposit. A background ticker in `cmd/main.go` moves stale holds to `expired`. Payment is split into two independent parts: `deposit_status` and `balance_status`.
 
 **Payments (Mercado Pago Checkout Pro):** the webhook never trusts the notification payload — it always re-fetches the payment from the MP API, which is the real security barrier. `x-signature` is checked but a mismatch only logs a WARN (Checkout Pro sends legacy IPN notifications whose signature never validates). Handling is idempotent.
+
+**Payment ledger ("registro de cobros"):** `payments` is also the record of collected money, for the daily cash close. Money came in when `status = 'approved'` and `paid_at` is set; `method` and `recorded_by` (staff, NULL for Mercado Pago) say how and who. Manual collects (`PATCH /bookings/:id/payment`) flip the booking and insert the row in one transaction; the flip is conditional (`*_status <> 'paid'`), so a double or concurrent collect of the same part answers 409 and writes no second row. Undoing a collect marks the manual row `cancelled` in the same transaction. Mercado Pago rows get `paid_at` the first time the webhook records `approved`. Rows written before migration 012 have `paid_at` NULL and stay out of the cash close (test data).
 
 **Booking batches:** staff can create recurring weekly bookings (`recurring_teacher`) or maintenance blocks (`maintenance`). Both materialize real `confirmed` bookings tagged with `batch_id` (max range 366 days); already-taken dates are skipped. Cancelling a batch cancels only today's and future bookings.
 

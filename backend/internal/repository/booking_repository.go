@@ -403,8 +403,16 @@ func (r *bookingRepo) ReleaseConfirmationEmail(ctx context.Context, bookingID in
 
 // MarkPaidManually marca un tramo (deposit o balance) de una reserva
 // como pagado a mano (efectivo, transferencia, posnet) por un miembro
-// del staff, sin pasar por Mercado Pago.
-func (r *bookingRepo) MarkPaidManually(ctx context.Context, id int64, kind, method string, recordedBy int64) (bool, error) {
+// del staff, sin pasar por Mercado Pago. Corre dentro de tx para que el
+// service escriba el cobro en payments en la misma transacción.
+//
+// Devuelve false si la reserva no existe o si ese tramo ya estaba pago:
+// el UPDATE es condicional, así que dos cobros simultáneos del mismo tramo
+// no pueden ganar los dos (el segundo espera el lock de la fila y, tras el
+// commit del primero, ya no cumple la condición).
+//
+// database.Tx solo expone QueryRowContext, por eso RETURNING id.
+func (r *bookingRepo) MarkPaidManually(ctx context.Context, tx database.Tx, id int64, kind, method string, recordedBy int64) (bool, error) {
 	var query string
 	switch kind {
 	case domain.PaymentKindDeposit:
@@ -413,35 +421,37 @@ func (r *bookingRepo) MarkPaidManually(ctx context.Context, id int64, kind, meth
 			SET deposit_status = 'paid',
 				deposit_method = $1,
 				deposit_recorded_by = $2
-			WHERE id = $3`
+			WHERE id = $3 AND deposit_status <> 'paid'
+			RETURNING id`
 	case domain.PaymentKindBalance:
 		query = `
 			UPDATE bookings
 			SET balance_status = 'paid',
 				balance_method = $1,
 				balance_recorded_by = $2
-			WHERE id = $3`
+			WHERE id = $3 AND balance_status <> 'paid'
+			RETURNING id`
 	default:
 		return false, fmt.Errorf("bookingRepo.MarkPaidManually: invalid kind %q", kind)
 	}
 
-	result, err := r.db.ExecContext(ctx, query, method, recordedBy, id)
+	var updatedID int64
+	err := tx.QueryRowContext(ctx, query, method, recordedBy, id).Scan(&updatedID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("bookingRepo.MarkPaidManually: %w", err)
 	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("bookingRepo.MarkPaidManually rows affected: %w", err)
-	}
-
-	return rowsAffected > 0, nil
+	return true, nil
 }
 
 // MarkUnpaidManually revierte el flag de pago manual de un tramo
 // (deposit o balance) de una reserva (por ejemplo, el staff se equivocó
-// al marcarla pagada).
-func (r *bookingRepo) MarkUnpaidManually(ctx context.Context, id int64, kind string) (bool, error) {
+// al marcarla pagada). Corre dentro de tx para que el service anule el
+// cobro en payments en la misma transacción. Devuelve false si la reserva
+// no existe.
+func (r *bookingRepo) MarkUnpaidManually(ctx context.Context, tx database.Tx, id int64, kind string) (bool, error) {
 	var query string
 	switch kind {
 	case domain.PaymentKindDeposit:
@@ -450,29 +460,29 @@ func (r *bookingRepo) MarkUnpaidManually(ctx context.Context, id int64, kind str
 			SET deposit_status = 'unpaid',
 				deposit_method = NULL,
 				deposit_recorded_by = NULL
-			WHERE id = $1`
+			WHERE id = $1
+			RETURNING id`
 	case domain.PaymentKindBalance:
 		query = `
 			UPDATE bookings
 			SET balance_status = 'unpaid',
 				balance_method = NULL,
 				balance_recorded_by = NULL
-			WHERE id = $1`
+			WHERE id = $1
+			RETURNING id`
 	default:
 		return false, fmt.Errorf("bookingRepo.MarkUnpaidManually: invalid kind %q", kind)
 	}
 
-	result, err := r.db.ExecContext(ctx, query, id)
+	var updatedID int64
+	err := tx.QueryRowContext(ctx, query, id).Scan(&updatedID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("bookingRepo.MarkUnpaidManually: %w", err)
 	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("bookingRepo.MarkUnpaidManually rows affected: %w", err)
-	}
-
-	return rowsAffected > 0, nil
+	return true, nil
 }
 
 // ExpirePendingBookings transiciona a 'expired' las reservas pending

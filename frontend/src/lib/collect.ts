@@ -63,3 +63,18 @@ export function paymentSummary(b: Payable): string | null {
   if (b.deposit_status === 'paid') return `Seña paga · falta ${pesos(due.amount)}`;
   return `Sin pagar · ${pesos(due.amount)}`;
 }
+
+const MANUAL_METHODS = ['efectivo', 'transferencia', 'posnet'];
+
+/**
+ * Parts the admin can void ("anular cobro"), deposit first: those paid by a staff collect.
+ * A Mercado Pago payment is real money that came in, so it is never offered.
+ */
+export function voidableParts(
+  b: Pick<BookingDetail, 'deposit_status' | 'deposit_method' | 'balance_status' | 'balance_method'>,
+): PaymentKind[] {
+  const kinds: PaymentKind[] = [];
+  if (b.deposit_status === 'paid' && MANUAL_METHODS.includes(b.deposit_method ?? '')) kinds.push('deposit');
+  if (b.balance_status === 'paid' && MANUAL_METHODS.includes(b.balance_method ?? '')) kinds.push('balance');
+  return kinds;
+}

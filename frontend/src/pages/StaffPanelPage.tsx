@@ -5,11 +5,11 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   getAllBookings, cancelBooking, createManualBooking,
   createRecurringBooking, createMaintenanceBlock, getBatches, cancelBatch,
-  markPaid, type ManualPaymentMethod,
+  markPaid, voidPayment, type ManualPaymentMethod,
 } from '../api/bookings';
 import { getSpaces, getSlots, createSpace, updateSpace, deleteSpace } from '../api/spaces';
 import { getUsers, createStaffUser, updateUserRole, deleteUser } from '../api/users';
-import type { BookingDetail, BookingStatus, BookingBatch, PaymentKind, SpaceType } from '../types';
+import type { BookingDetail, BookingStatus, BookingBatch, CloseMethod, PaymentKind, SpaceType } from '../types';
 import { SPACE_LABELS } from '../components/spaceMeta';
 import { ModalPortal } from '../components/ModalPortal';
 import { useAuth } from '../hooks/useAuth';
@@ -20,7 +20,7 @@ import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
 import { CONTAINER, EASE, MONO } from '@/components/landing/ui';
 import { shiftDate, toArgISO, TZ } from '@/lib/dates';
-import { amountDue, partAmount, payParts, paymentSummary } from '@/lib/collect';
+import { amountDue, partAmount, payParts, paymentSummary, voidableParts } from '@/lib/collect';
 import { getCashDay, closeDay, recountClose } from '../api/cashClose';
 import { ApiError } from '../api/client';
 import {
@@ -263,6 +263,89 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
   );
 }
 
+const PART_LABELS: Record<PaymentKind, string> = { deposit: 'Seña', balance: 'Saldo' };
+
+/**
+ * Admin only: void a staff collect made by mistake (wrong booking, wrong method). The ledger keeps
+ * it as voided with who and why, and the Caja tab lists it, so a void can't hide money.
+ */
+function VoidDialog({ booking, onClose }: { booking: BookingDetail; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const parts = voidableParts(booking);
+  const [kind, setKind] = useState<PaymentKind | null>(parts.length === 1 ? parts[0] : null);
+  const [reason, setReason] = useState('');
+
+  const mutation = useMutation({
+    mutationFn: (k: PaymentKind) => voidPayment(booking.id, k, reason.trim()),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['cash-close'] });
+    },
+    onSuccess: onClose,
+  });
+
+  const methodOf = (k: PaymentKind) =>
+    METHOD_LABELS[(k === 'deposit' ? booking.deposit_method : booking.balance_method) as CloseMethod] ?? '';
+
+  return (
+    <ModalPortal>
+      <DialogPanel onClose={onClose} labelledBy="void-dialog-title">
+        <h3 id="void-dialog-title" className={DIALOG_TITLE}>Anular cobro</h3>
+        <p className={cn(MONO, 'mt-6 text-concrete')}>
+          <span className="text-paper">{booking.space.name}</span>
+          {' · '}{booking.slot.label}{' · '}{booking.customer.name}
+        </p>
+        <p className="mt-6 text-base leading-relaxed text-paper/85">
+          El cobro vuelve a quedar pendiente. Queda en el registro con tu nombre y el motivo, y se ve en la caja del día en
+          que se cobró.
+        </p>
+
+        <fieldset className="mt-8">
+          <legend className={LABEL}>Cobro a anular</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {parts.map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={kind === k}
+                onClick={() => setKind(k)}
+                className={choiceClass(kind === k)}
+              >
+                {PART_LABELS[k]} {pesos(partAmount(booking, k))} · {methodOf(k)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <label htmlFor="void-reason" className={cn(LABEL, 'mt-8')}>Motivo de la anulación</label>
+        <textarea
+          id="void-reason"
+          rows={2}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="Por ejemplo, se cobró en la reserva equivocada"
+          className={cn(FIELD, 'resize-none')}
+        />
+
+        {mutation.error && <p role="alert" className={cn(ERROR_TEXT, 'mt-4')}>{mutation.error.message}</p>}
+
+        <div className="mt-8 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <button type="button" onClick={onClose} className={BTN_LINE}>Volver</button>
+          <button
+            type="button"
+            onClick={() => kind && mutation.mutate(kind)}
+            disabled={!kind || !reason.trim() || mutation.isPending}
+            className={BTN_PRIMARY}
+          >
+            {mutation.isPending ? 'Anulando...' : 'Anular cobro'}
+          </button>
+        </div>
+      </DialogPanel>
+    </ModalPortal>
+  );
+}
+
 // ── Cash close ────────────────────────────────────────────────────────────────
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
@@ -411,6 +494,29 @@ function CashClosePanel({ date }: { date: string }) {
         </p>
       </section>
 
+      {day.voids.length > 0 && (
+        <section aria-labelledby="cash-voids-title">
+          <h3 id="cash-voids-title" className={cn(MONO, 'mb-4 text-light')}>Anulados</h3>
+          <p className={cn(MONO, 'mb-4 normal-case tracking-normal text-concrete')}>
+            Cobros de este día que el admin anuló después. Ya no cuentan en lo esperado.
+          </p>
+          <ol className="flex flex-col gap-4">
+            {day.voids.map((v, i) => (
+              <li key={i} className="text-base leading-relaxed">
+                <p className="text-paper">
+                  {PART_LABELS[v.kind]} de la reserva #{v.booking_id}
+                  {v.customer_name && ` · ${v.customer_name}`}: {pesos(v.amount)} en {METHOD_LABELS[v.method].toLowerCase()}
+                </p>
+                <p className="text-paper/85">Motivo: {v.reason}</p>
+                <p className={cn(MONO, 'mt-1 text-concrete')}>
+                  {v.voided_by_name} · {formatDateTime(v.voided_at)}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       {close ? (
         <section aria-labelledby="cash-closed-title" className="border border-paper/10 p-6">
           <h3 id="cash-closed-title" className={DIALOG_TITLE}>Día cerrado</h3>
@@ -558,10 +664,13 @@ function BookingRow({
   booking,
   onCancel,
   onCollect,
+  onVoid,
 }: {
   booking: BookingDetail;
   onCancel: (b: BookingDetail) => void;
   onCollect: (b: BookingDetail) => void;
+  /** Only for the admin: voiding a collect is never the cashier's call. */
+  onVoid?: (b: BookingDetail) => void;
 }) {
   const status = STATUS_CONFIG[booking.status];
   const canCancel = booking.status === 'pending' || booking.status === 'confirmed';
@@ -618,6 +727,14 @@ function BookingRow({
           <button type="button" onClick={() => onCancel(booking)} className={BTN_LINE}>
             Cancelar
           </button>
+        )}
+        {onVoid && voidableParts(booking).length > 0 && (
+          <>
+            {(due || canCancel) && <br />}
+            <button type="button" onClick={() => onVoid(booking)} className={cn(BTN_LINE, 'mt-3')}>
+              Anular cobro
+            </button>
+          </>
         )}
       </td>
     </motion.tr>
@@ -1399,6 +1516,7 @@ export default function StaffPanelPage() {
   const [date, setDate] = useState(today);
   const [cancelTarget, setCancelTarget] = useState<BookingDetail | null>(null);
   const [collectTarget, setCollectTarget] = useState<BookingDetail | null>(null);
+  const [voidTarget, setVoidTarget] = useState<BookingDetail | null>(null);
   const [showManual, setShowManual] = useState(false);
 
   const { data: bookings, isLoading } = useQuery({
@@ -1614,7 +1732,13 @@ export default function StaffPanelPage() {
                           <AnimatePresence mode="popLayout">
                             <tbody>
                               {active.map((b) => (
-                                <BookingRow key={b.id} booking={b} onCancel={setCancelTarget} onCollect={setCollectTarget} />
+                                <BookingRow
+                                  key={b.id}
+                                  booking={b}
+                                  onCancel={setCancelTarget}
+                                  onCollect={setCollectTarget}
+                                  onVoid={isAdmin ? setVoidTarget : undefined}
+                                />
                               ))}
                             </tbody>
                           </AnimatePresence>
@@ -1629,7 +1753,13 @@ export default function StaffPanelPage() {
                         <BookingsTable>
                           <tbody>
                             {past.map((b) => (
-                              <BookingRow key={b.id} booking={b} onCancel={setCancelTarget} onCollect={setCollectTarget} />
+                              <BookingRow
+                                  key={b.id}
+                                  booking={b}
+                                  onCancel={setCancelTarget}
+                                  onCollect={setCollectTarget}
+                                  onVoid={isAdmin ? setVoidTarget : undefined}
+                                />
                             ))}
                           </tbody>
                         </BookingsTable>
@@ -1685,6 +1815,7 @@ export default function StaffPanelPage() {
       {/* Collect dialog */}
       <AnimatePresence>
         {collectTarget && <CollectDialog booking={collectTarget} onClose={() => setCollectTarget(null)} />}
+        {voidTarget && <VoidDialog booking={voidTarget} onClose={() => setVoidTarget(null)} />}
       </AnimatePresence>
 
       {/* Manual booking dialog */}

@@ -140,6 +140,20 @@ export interface CashDay {
   date: string;
   totals: MethodTotal[];
   close: CashClose | null;
+  /** Staff collects paid that day and voided later by an admin, oldest void first. */
+  voids: CashVoid[];
+}
+
+export interface CashVoid {
+  booking_id: number;
+  kind: PaymentKind;
+  method: CloseMethod;
+  amount: number;
+  customer_name: string;
+  reason: string;
+  voided_by: number;
+  voided_by_name: string;
+  voided_at: string;
 }
 
 export interface CloseAmounts {

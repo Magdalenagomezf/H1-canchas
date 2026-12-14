@@ -51,6 +51,15 @@ export const markPaid = (
     .patch<{ message: string }>(`/bookings/${id}/payment`, { kind, payment_status: 'paid', payment_method: method, reason })
     .then((r) => r.data);
 
+/**
+ * Admin voids a staff collect ("anular cobro"): the part goes back to unpaid and the ledger keeps
+ * the collect as voided, with who and why. Only an admin can, and `reason` is always required.
+ */
+export const voidPayment = (id: number, kind: PaymentKind, reason: string): Promise<{ message: string }> =>
+  apiClient
+    .patch<{ message: string }>(`/bookings/${id}/payment`, { kind, payment_status: 'unpaid', reason })
+    .then((r) => r.data);
+
 // ── Turnos fijos (profesores) y bloqueos por mantenimiento ────────────────────
 
 export interface CreateRecurringBookingPayload {

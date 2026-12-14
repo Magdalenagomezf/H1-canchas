@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BookingDetail } from '../types';
-import { amountDue, partAmount, payParts, paymentSummary } from './collect';
+import { amountDue, partAmount, payParts, paymentSummary, voidableParts } from './collect';
 
 type Payable = Pick<
   BookingDetail,
@@ -93,5 +93,26 @@ describe('payParts', () => {
     };
     await expect(payParts(['deposit', 'balance'], pay, (k) => paid.push(k))).rejects.toThrow('sin conexión');
     expect(paid).toEqual(['deposit']);
+  });
+});
+
+describe('voidableParts', () => {
+  const paid = (deposit_method?: string, balance_method?: string) => ({
+    deposit_status: 'paid' as const,
+    deposit_method,
+    balance_status: 'paid' as const,
+    balance_method,
+  });
+
+  it('lists the parts paid by a staff collect, deposit first', () => {
+    expect(voidableParts(paid('efectivo', 'posnet'))).toEqual(['deposit', 'balance']);
+    expect(voidableParts(paid('transferencia', undefined))).toEqual(['deposit']);
+  });
+
+  it('never offers a Mercado Pago payment or an unpaid part', () => {
+    expect(voidableParts(paid('mercado_pago', 'efectivo'))).toEqual(['balance']);
+    expect(
+      voidableParts({ deposit_status: 'unpaid', balance_status: 'unpaid', deposit_method: 'efectivo' }),
+    ).toEqual([]);
   });
 });

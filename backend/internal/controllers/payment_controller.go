@@ -69,7 +69,8 @@ func (h *PaymentController) MarkPayment(c *gin.Context) {
 		return
 	}
 
-	// Who acts comes from the token; the reason only matters on a closed day.
+	// Who acts comes from the token. The reason is required to void a collect
+	// and, on a closed day, to collect.
 	actor := service.StaffActor{UserID: c.GetInt64("user_id"), Role: c.GetString("role")}
 	if req.Reason != nil {
 		actor.Reason = *req.Reason
@@ -140,6 +141,15 @@ func (h *PaymentController) handlePaymentError(c *gin.Context, err error) {
 
 	case errors.Is(err, service.ErrCorrectionReasonRequired):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "correction_reason_required"})
+
+	case errors.Is(err, service.ErrVoidRequiresAdmin):
+		c.JSON(http.StatusForbidden, gin.H{"error": err.Error(), "code": "void_requires_admin"})
+
+	case errors.Is(err, service.ErrVoidReasonRequired):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "void_reason_required"})
+
+	case errors.Is(err, service.ErrNotVoidable):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "not_voidable"})
 
 	case errors.Is(err, service.ErrCorrectionReasonTooLong):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

@@ -178,15 +178,18 @@ func (r *paymentRepo) UpdateStatus(ctx context.Context, tx database.Tx, id int64
 	return true, nil
 }
 
-// CancelManualApproved anula los cobros manuales aprobados de un tramo
-// (cuando el staff deshace un cobro), para que el cierre de caja deje de
-// contarlos. Las filas quedan como historial. No toca los de Mercado Pago.
-// Devuelve cuántas filas anuló.
-func (r *paymentRepo) CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error) {
+// CancelManualApproved voids the approved manual collects of a part (an
+// admin's "anular cobro"), so the cash close stops counting them. The rows
+// stay as history, with who voided them, when and why. Mercado Pago rows are
+// never touched. It returns how many rows it voided.
+func (r *paymentRepo) CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string, by int64, reason string) (int64, error) {
 	query := `
 		WITH cancelled AS (
 			UPDATE payments
-			SET status = 'cancelled'
+			SET status = 'cancelled',
+				cancelled_by = $3,
+				cancelled_at = now(),
+				cancel_reason = $4
 			WHERE booking_id = $1
 			AND kind = $2
 			AND provider = 'manual'
@@ -196,7 +199,7 @@ func (r *paymentRepo) CancelManualApproved(ctx context.Context, tx database.Tx, 
 		SELECT count(*) FROM cancelled`
 
 	var n int64
-	if err := tx.QueryRowContext(ctx, query, bookingID, kind).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(ctx, query, bookingID, kind, by, reason).Scan(&n); err != nil {
 		return 0, fmt.Errorf("paymentRepo.CancelManualApproved: %w", err)
 	}
 	return n, nil

@@ -28,19 +28,19 @@ func validXSignature(secret, dataID, requestID string) string {
 
 // mockPaymentRepo implements PaymentRepo for unit tests.
 type mockPaymentRepo struct {
-	paidDays       []string // what ManualApprovedPaidDays answers
+	paidDays               []string // what ManualApprovedPaidDays answers
 	createFn               func(ctx context.Context, tx database.Tx, p *domain.Payment) (int64, error)
 	getByIDFn              func(ctx context.Context, id int64) (*domain.Payment, error)
 	getLatestByBookingIDFn func(ctx context.Context, bookingID int64, kind string) (*domain.Payment, error)
 	updateStatusFn         func(ctx context.Context, tx database.Tx, id int64, status string, rawDetail, externalPaymentID *string) (bool, error)
-	cancelManualFn         func(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error)
+	cancelManualFn         func(ctx context.Context, tx database.Tx, bookingID int64, kind string, by int64, reason string) (int64, error)
 	callLog                []string
 }
 
-func (m *mockPaymentRepo) CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error) {
+func (m *mockPaymentRepo) CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string, by int64, reason string) (int64, error) {
 	m.callLog = append(m.callLog, "paymentRepo.CancelManualApproved")
 	if m.cancelManualFn != nil {
-		return m.cancelManualFn(ctx, tx, bookingID, kind)
+		return m.cancelManualFn(ctx, tx, bookingID, kind, by, reason)
 	}
 	return 1, nil
 }
@@ -666,7 +666,7 @@ func TestPaymentService_MarkPaidManually_LedgerFailureRollsBackFlip(t *testing.T
 func TestPaymentService_MarkUnpaidManually_InvalidKind(t *testing.T) {
 	svc := newPaymentSvc(&mockPaymentRepo{}, &mockBookingRepoForPayment{}, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, "invalid", StaffActor{UserID: 1, Role: domain.RoleReceptionist})
+	err := svc.MarkUnpaidManually(context.Background(), 1, "invalid", voidingAdmin)
 	if !errors.Is(err, ErrInvalidPaymentKind) {
 		t.Errorf("got %v, want ErrInvalidPaymentKind", err)
 	}
@@ -678,7 +678,7 @@ func TestPaymentService_MarkUnpaidManually_BookingNotFound(t *testing.T) {
 	}
 	svc := newPaymentSvc(&mockPaymentRepo{}, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
+	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, voidingAdmin)
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want ErrNotFound", err)
 	}
@@ -686,15 +686,15 @@ func TestPaymentService_MarkUnpaidManually_BookingNotFound(t *testing.T) {
 
 func TestPaymentService_MarkUnpaidManually_RepoReturnsFalse(t *testing.T) {
 	bookingRepo := &mockBookingRepoForPayment{
-		getByIDFn:            func(_ context.Context, _ int64) (*domain.Booking, error) { return payableBooking(), nil },
+		getByIDFn:            func(_ context.Context, _ int64) (*domain.Booking, error) { return paidBooking(), nil },
 		markUnpaidManuallyFn: func(_ context.Context, _ database.Tx, _ int64, _ string) (bool, error) { return false, nil },
 	}
 	paymentRepo := &mockPaymentRepo{}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
-	if !errors.Is(err, ErrNotFound) {
-		t.Errorf("got %v, want ErrNotFound", err)
+	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, voidingAdmin)
+	if !errors.Is(err, ErrNotVoidable) {
+		t.Errorf("got %v, want ErrNotVoidable", err)
 	}
 	if len(paymentRepo.callLog) != 0 {
 		t.Errorf("expected no ledger change, got calls %v", paymentRepo.callLog)
@@ -706,19 +706,19 @@ func TestPaymentService_MarkUnpaidManually_RepoReturnsFalse(t *testing.T) {
 
 func TestPaymentService_MarkUnpaidManually_HappyPath_CancelsLedgerRow(t *testing.T) {
 	bookingRepo := &mockBookingRepoForPayment{
-		getByIDFn: func(_ context.Context, _ int64) (*domain.Booking, error) { return payableBooking(), nil },
+		getByIDFn: func(_ context.Context, _ int64) (*domain.Booking, error) { return paidBooking(), nil },
 	}
 	var gotBookingID int64
 	var gotKind string
 	paymentRepo := &mockPaymentRepo{
-		cancelManualFn: func(_ context.Context, _ database.Tx, bookingID int64, kind string) (int64, error) {
+		cancelManualFn: func(_ context.Context, _ database.Tx, bookingID int64, kind string, _ int64, _ string) (int64, error) {
 			gotBookingID, gotKind = bookingID, kind
 			return 1, nil
 		},
 	}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
+	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, voidingAdmin)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -735,15 +735,17 @@ func TestPaymentService_MarkUnpaidManually_HappyPath_CancelsLedgerRow(t *testing
 
 func TestPaymentService_MarkUnpaidManually_CancelFailureRollsBackRevert(t *testing.T) {
 	bookingRepo := &mockBookingRepoForPayment{
-		getByIDFn: func(_ context.Context, _ int64) (*domain.Booking, error) { return payableBooking(), nil },
+		getByIDFn: func(_ context.Context, _ int64) (*domain.Booking, error) { return paidBooking(), nil },
 	}
 	cancelErr := errors.New("cancel failed")
 	paymentRepo := &mockPaymentRepo{
-		cancelManualFn: func(_ context.Context, _ database.Tx, _ int64, _ string) (int64, error) { return 0, cancelErr },
+		cancelManualFn: func(_ context.Context, _ database.Tx, _ int64, _ string, _ int64, _ string) (int64, error) {
+			return 0, cancelErr
+		},
 	}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
+	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, voidingAdmin)
 	if !errors.Is(err, cancelErr) {
 		t.Fatalf("got %v, want the cancel error", err)
 	}

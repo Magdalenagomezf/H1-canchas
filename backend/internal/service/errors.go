@@ -85,6 +85,11 @@ var (
 	ErrCorrectionReasonRequired = errors.New("el día está cerrado: escribí el motivo de la corrección")
 	ErrCorrectionReasonTooLong  = errors.New("el motivo no puede superar los 500 caracteres")
 
+	// anulación de cobros: solo el admin, siempre con motivo
+	ErrVoidRequiresAdmin  = errors.New("Solo el admin puede anular un cobro. Pedile que lo anule.")
+	ErrVoidReasonRequired = errors.New("escribí el motivo de la anulación")
+	ErrNotVoidable        = errors.New("ese cobro no se puede anular: no está cobrado o se pagó por Mercado Pago")
+
 	// turnos fijos y bloqueos de mantenimiento
 	ErrInvalidWeekday        = errors.New("día de la semana inválido")
 	ErrInvalidDateRange      = errors.New("el rango de fechas es inválido")

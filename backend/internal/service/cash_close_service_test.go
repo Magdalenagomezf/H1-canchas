@@ -20,6 +20,7 @@ type fakeCashCloseRepo struct {
 	created     *domain.CashClose
 	corrections []domain.CashCloseCorrection
 	locked      []string
+	voids       map[string][]domain.CashVoid // by the day the collect was paid on
 }
 
 func newFakeCashCloseRepo(totals ...domain.MethodTotal) *fakeCashCloseRepo {
@@ -42,7 +43,9 @@ func (f *fakeCashCloseRepo) LockDay(_ context.Context, _ database.Tx, day string
 	return nil
 }
 
-func (f *fakeCashCloseRepo) ArgToday(context.Context, database.Tx) (string, error) { return f.today, nil }
+func (f *fakeCashCloseRepo) ArgToday(context.Context, database.Tx) (string, error) {
+	return f.today, nil
+}
 
 func (f *fakeCashCloseRepo) TotalsByMethod(context.Context, string) ([]domain.MethodTotal, error) {
 	return f.totals, nil
@@ -87,6 +90,13 @@ func (f *fakeCashCloseRepo) UpdateAmounts(_ context.Context, _ database.Tx, clos
 func (f *fakeCashCloseRepo) AddCorrection(_ context.Context, _ database.Tx, c *domain.CashCloseCorrection) error {
 	f.corrections = append(f.corrections, *c)
 	return nil
+}
+
+func (f *fakeCashCloseRepo) ListVoids(_ context.Context, day string) ([]domain.CashVoid, error) {
+	if v := f.voids[day]; v != nil {
+		return v, nil
+	}
+	return []domain.CashVoid{}, nil
 }
 
 func (f *fakeCashCloseRepo) ListCorrections(_ context.Context, closeID int64) ([]domain.CashCloseCorrection, error) {
@@ -134,6 +144,21 @@ func TestCashCloseService_GetDay_ReturnsTheFourMethodsInOrder(t *testing.T) {
 	}
 	if day.Close != nil || len(day.Corrections) != 0 {
 		t.Errorf("expected an open day, got %+v / %+v", day.Close, day.Corrections)
+	}
+}
+
+// The voids of a day show whether or not the day is closed.
+func TestCashCloseService_GetDay_ListsTheVoidsOfAnOpenDay(t *testing.T) {
+	repo := newFakeCashCloseRepo()
+	repo.voids = map[string][]domain.CashVoid{"2026-12-10": {{BookingID: 7, Amount: 400, Reason: "otra reserva"}}}
+	s := newCashCloseServiceAt(repo, "2026-12-14")
+
+	day, err := s.GetDay(context.Background(), "2026-12-10")
+	if err != nil {
+		t.Fatalf("GetDay: %v", err)
+	}
+	if day.Close != nil || len(day.Voids) != 1 || day.Voids[0].BookingID != 7 {
+		t.Errorf("got close %+v, voids %+v", day.Close, day.Voids)
 	}
 }
 

@@ -307,6 +307,9 @@ func TestPaymentController_MarkPayment_ClosedDayCodes(t *testing.T) {
 		{"paid", service.ErrDayClosed, http.StatusConflict, "day_closed"},
 		{"unpaid", service.ErrDayClosed, http.StatusConflict, "day_closed"},
 		{"paid", service.ErrCorrectionReasonRequired, http.StatusBadRequest, "correction_reason_required"},
+		{"unpaid", service.ErrVoidRequiresAdmin, http.StatusForbidden, "void_requires_admin"},
+		{"unpaid", service.ErrVoidReasonRequired, http.StatusBadRequest, "void_reason_required"},
+		{"unpaid", service.ErrNotVoidable, http.StatusConflict, "not_voidable"},
 	}
 	for _, tc := range cases {
 		svc := &mockPaymentService{

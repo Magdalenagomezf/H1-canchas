@@ -279,3 +279,40 @@ func (r *cashCloseRepo) ListCorrections(ctx context.Context, closeID int64) ([]d
 	}
 	return corrections, nil
 }
+
+// ListVoids returns the manual collects paid on day (Argentina time) that an
+// admin voided later, oldest void first. Rows cancelled before migration 015
+// carry no void data and are left out.
+func (r *cashCloseRepo) ListVoids(ctx context.Context, day string) ([]domain.CashVoid, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT p.booking_id, p.kind, p.method, p.amount, COALESCE(b.customer_name, cu.name, ''),
+			p.cancel_reason, p.cancelled_by, u.name, p.cancelled_at
+		FROM payments p
+		JOIN bookings b ON b.id = p.booking_id
+		LEFT JOIN users cu ON cu.id = b.customer_user_id
+		JOIN users u ON u.id = p.cancelled_by
+		WHERE p.status = 'cancelled'
+		AND p.provider = 'manual'
+		AND p.cancelled_by IS NOT NULL
+		AND p.paid_at >= ($1::date::timestamp AT TIME ZONE `+argentinaZone+`)
+		AND p.paid_at < (($1::date + 1)::timestamp AT TIME ZONE `+argentinaZone+`)
+		ORDER BY p.cancelled_at, p.id`, day)
+	if err != nil {
+		return nil, fmt.Errorf("cashCloseRepo.ListVoids: %w", err)
+	}
+	defer rows.Close()
+
+	voids := []domain.CashVoid{}
+	for rows.Next() {
+		var v domain.CashVoid
+		if err := rows.Scan(&v.BookingID, &v.Kind, &v.Method, &v.Amount, &v.CustomerName,
+			&v.Reason, &v.VoidedBy, &v.VoidedByName, &v.VoidedAt); err != nil {
+			return nil, fmt.Errorf("cashCloseRepo.ListVoids: %w", err)
+		}
+		voids = append(voids, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cashCloseRepo.ListVoids: %w", err)
+	}
+	return voids, nil
+}

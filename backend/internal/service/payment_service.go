@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
@@ -19,7 +20,7 @@ type PaymentRepo interface {
 	GetByID(ctx context.Context, id int64) (*domain.Payment, error)
 	GetLatestByBookingID(ctx context.Context, bookingID int64, kind string) (*domain.Payment, error)
 	UpdateStatus(ctx context.Context, tx database.Tx, id int64, status string, rawDetail *string, externalPaymentID *string) (bool, error)
-	CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error)
+	CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string, by int64, reason string) (int64, error)
 	ManualApprovedPaidDays(ctx context.Context, tx database.Tx, bookingID int64, kind string) ([]string, error)
 }
 
@@ -347,16 +348,28 @@ func (s *PaymentService) MarkPaidManually(ctx context.Context, bookingID int64, 
 	return nil
 }
 
-// MarkUnpaidManually revierte un tramo marcado como pagado por error.
-// En la misma transacción anula el cobro manual de ese tramo en payments,
-// para que el cierre de caja deje de contarlo (la fila queda como historial).
+// MarkUnpaidManually voids the manual collect of a part ("anular cobro"):
+// the part goes back to unpaid and, in the same transaction, its ledger row
+// is marked cancelled with who voided it and why (the row stays as history).
 //
-// The undo changes the days its collects were paid on. If one of them is
-// closed, a receptionist gets ErrDayClosed and an admin needs a reason: the
-// undo then corrects each of those closes in the same transaction.
+// Only an admin voids, always with a reason: a cashier who could void alone
+// could keep cash a customer paid and leave the cash close square. Only a
+// part paid by a manual collect can be voided, never a Mercado Pago payment.
+// If the day the collect was paid on is closed, the void also corrects that
+// close in the same transaction.
 func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64, kind string, actor StaffActor) error {
 	if !isValidPaymentKind(kind) {
 		return ErrInvalidPaymentKind
+	}
+	if actor.Role != domain.RoleAdmin {
+		return ErrVoidRequiresAdmin
+	}
+	voidReason, err := normalizeReason(actor.Reason)
+	if errors.Is(err, ErrCorrectionReasonRequired) {
+		return ErrVoidReasonRequired
+	}
+	if err != nil {
+		return err
 	}
 
 	booking, err := s.bookingRepo.GetByID(ctx, bookingID)
@@ -365,6 +378,9 @@ func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64
 	}
 	if booking == nil {
 		return ErrNotFound
+	}
+	if !paidByManualCollect(booking, kind) {
+		return ErrNotVoidable
 	}
 
 	tx, err := s.bookingRepo.BeginTx(ctx)
@@ -407,10 +423,10 @@ func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64
 		return fmt.Errorf("PaymentService.MarkUnpaidManually: %w", err)
 	}
 	if !updated {
-		return ErrNotFound
+		return ErrNotVoidable // voided meanwhile by another admin
 	}
 
-	if _, err := s.repo.CancelManualApproved(ctx, tx, bookingID, kind); err != nil {
+	if _, err := s.repo.CancelManualApproved(ctx, tx, bookingID, kind, actor.UserID, voidReason); err != nil {
 		return fmt.Errorf("PaymentService.MarkUnpaidManually: anulando cobro: %w", err)
 	}
 
@@ -436,4 +452,21 @@ func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64
 	}
 
 	return nil
+}
+
+// paidByManualCollect reports whether a part of the booking was paid by a
+// staff collect (cash, transfer or posnet), the only kind a void can undo.
+func paidByManualCollect(b *domain.Booking, kind string) bool {
+	status, method := b.DepositStatus, b.DepositMethod
+	if kind == domain.PaymentKindBalance {
+		status, method = b.BalanceStatus, b.BalanceMethod
+	}
+	if status != domain.PaymentStatusPaid || method == nil {
+		return false
+	}
+	switch *method {
+	case domain.PaymentMethodCash, domain.PaymentMethodTransfer, domain.PaymentMethodPosnet:
+		return true
+	}
+	return false
 }

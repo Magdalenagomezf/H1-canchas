@@ -106,28 +106,28 @@ func TestMarkPaidManually_ClosedDay_AdminWithReason_CorrectsTheClose(t *testing.
 func TestMarkUnpaidManually_ClosedPaidDay_Receptionist_Blocked(t *testing.T) {
 	store := newFakeCashCloseRepo()
 	store.closeDay("2026-12-10", domain.CloseAmounts{ExpectedCash: 150})
-	bookingRepo := payableBookingRepo()
+	bookingRepo := paidBookingRepo()
 	paymentRepo := &mockPaymentRepo{paidDays: []string{"2026-12-10"}}
 	svc := newGuardedPaymentSvc(paymentRepo, bookingRepo, store)
 
 	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, receptionist)
 
-	if !errors.Is(err, ErrDayClosed) {
-		t.Fatalf("got %v, want ErrDayClosed", err)
+	if !errors.Is(err, ErrVoidRequiresAdmin) {
+		t.Fatalf("got %v, want ErrVoidRequiresAdmin", err)
 	}
 	if len(bookingRepo.callLog) != 0 || len(paymentRepo.callLog) != 0 || bookingRepo.committed() {
 		t.Errorf("a blocked undo wrote: booking %v, payments %v", bookingRepo.callLog, paymentRepo.callLog)
 	}
 }
 
-func TestMarkUnpaidManually_OpenPaidDay_Receptionist_Allowed(t *testing.T) {
+func TestMarkUnpaidManually_OpenPaidDay_Admin_NoCorrection(t *testing.T) {
 	store := newFakeCashCloseRepo()
 	store.closeDay("2026-12-10", domain.CloseAmounts{})
-	bookingRepo := payableBookingRepo()
+	bookingRepo := paidBookingRepo()
 	paymentRepo := &mockPaymentRepo{paidDays: []string{"2026-12-11"}}
 	svc := newGuardedPaymentSvc(paymentRepo, bookingRepo, store)
 
-	if err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, receptionist); err != nil {
+	if err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, voidingAdmin); err != nil {
 		t.Fatalf("MarkUnpaidManually: %v", err)
 	}
 	if !bookingRepo.committed() || len(store.corrections) != 0 {
@@ -139,7 +139,7 @@ func TestMarkUnpaidManually_ClosedPaidDay_AdminWithReason_CorrectsThatClose(t *t
 	// The fake ledger no longer counts the undone collect.
 	store := newFakeCashCloseRepo()
 	close := store.closeDay("2026-12-10", domain.CloseAmounts{ExpectedCash: 150, CountedCash: 150})
-	bookingRepo := payableBookingRepo()
+	bookingRepo := paidBookingRepo()
 	paymentRepo := &mockPaymentRepo{paidDays: []string{"2026-12-10"}}
 	svc := newGuardedPaymentSvc(paymentRepo, bookingRepo, store)
 

@@ -56,3 +56,17 @@ type CashCloseCorrection struct {
 	CorrectedByName string
 	CorrectedAt     time.Time
 }
+
+// CashVoid is a manual collect an admin voided: it no longer counts in the
+// cash of the day it had been paid on, and it shows who voided it and why.
+type CashVoid struct {
+	BookingID    int64
+	Kind         string
+	Method       string
+	Amount       float64
+	CustomerName string
+	Reason       string
+	VoidedBy     int64
+	VoidedByName string
+	VoidedAt     time.Time
+}

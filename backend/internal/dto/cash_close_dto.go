@@ -39,10 +39,11 @@ type CashDayDTO struct {
 	Date   string           `json:"date"`
 	Totals []MethodTotalDTO `json:"totals"`
 	Close  *CashCloseDTO    `json:"close"`
+	Voids  []CashVoidDTO    `json:"voids"`
 }
 
-func ToCashDayDTO(date string, totals []domain.MethodTotal, close *domain.CashClose, corrections []domain.CashCloseCorrection, difference float64) CashDayDTO {
-	out := CashDayDTO{Date: date, Totals: make([]MethodTotalDTO, 0, len(totals))}
+func ToCashDayDTO(date string, totals []domain.MethodTotal, close *domain.CashClose, corrections []domain.CashCloseCorrection, voids []domain.CashVoid, difference float64) CashDayDTO {
+	out := CashDayDTO{Date: date, Totals: make([]MethodTotalDTO, 0, len(totals)), Voids: toCashVoidDTOs(voids)}
 	for _, t := range totals {
 		out.Totals = append(out.Totals, MethodTotalDTO{Method: t.Method, Total: t.Total, Count: t.Count})
 	}
@@ -108,6 +109,31 @@ func toCorrectionDTOs(cs []domain.CashCloseCorrection) []CorrectionDTO {
 			CorrectedBy:     c.CorrectedBy,
 			CorrectedByName: c.CorrectedByName,
 			CorrectedAt:     c.CorrectedAt,
+		})
+	}
+	return out
+}
+
+// CashVoidDTO is a manual collect paid that day and voided later by an admin.
+type CashVoidDTO struct {
+	BookingID    int64     `json:"booking_id"`
+	Kind         string    `json:"kind"`
+	Method       string    `json:"method"`
+	Amount       float64   `json:"amount"`
+	CustomerName string    `json:"customer_name"`
+	Reason       string    `json:"reason"`
+	VoidedBy     int64     `json:"voided_by"`
+	VoidedByName string    `json:"voided_by_name"`
+	VoidedAt     time.Time `json:"voided_at"`
+}
+
+func toCashVoidDTOs(voids []domain.CashVoid) []CashVoidDTO {
+	out := make([]CashVoidDTO, 0, len(voids))
+	for _, v := range voids {
+		out = append(out, CashVoidDTO{
+			BookingID: v.BookingID, Kind: v.Kind, Method: v.Method, Amount: v.Amount,
+			CustomerName: v.CustomerName, Reason: v.Reason,
+			VoidedBy: v.VoidedBy, VoidedByName: v.VoidedByName, VoidedAt: v.VoidedAt,
 		})
 	}
 	return out

@@ -22,8 +22,8 @@ var userCounter int64
 var testDB *sqlx.DB
 
 const (
-	adminDSN = "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable"
-	testDSN  = "postgres://postgres:postgres@localhost:5432/h1_canchas_test?sslmode=disable"
+	adminDSN   = "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable"
+	testDSN    = "postgres://postgres:postgres@localhost:5432/h1_canchas_test?sslmode=disable"
 	testDBName = "h1_canchas_test"
 )
 
@@ -83,6 +83,7 @@ func applyMigrations(db *sqlx.DB) error {
 		"012_payment_ledger.sql",
 		"013_cash_closes.sql",
 		"014_cash_close_corrections.sql",
+		"015_payment_voids.sql",
 	}
 
 	for _, f := range files {
@@ -152,5 +153,5 @@ func seedSlot(t *testing.T, spaceID int64) int64 {
 }
 
 func tomorrow() time.Time {
-	return time.Now().UTC().Truncate(24 * time.Hour).AddDate(0, 0, 1)
+	return time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1)
 }

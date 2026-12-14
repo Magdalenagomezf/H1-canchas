@@ -73,7 +73,7 @@ func toCashDayDTO(day *service.CashDay) dto.CashDayDTO {
 	if day.Close != nil {
 		difference = service.CashDifference(day.Close)
 	}
-	return dto.ToCashDayDTO(day.Date, day.Totals, day.Close, day.Corrections, difference)
+	return dto.ToCashDayDTO(day.Date, day.Totals, day.Close, day.Corrections, day.Voids, difference)
 }
 
 func (h *CashCloseController) handleError(c *gin.Context, err error) {

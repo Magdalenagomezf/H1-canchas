@@ -89,8 +89,8 @@ func TestCloseFlow_ReceptionistIsBlockedOnAClosedDay(t *testing.T) {
 		t.Fatalf("collect after the close: got %v, want ErrDayClosed", err)
 	}
 	err = f.payments.MarkUnpaidManually(ctx, paidBefore, domain.PaymentKindDeposit, f.receptionist())
-	if !errors.Is(err, service.ErrDayClosed) {
-		t.Fatalf("undo after the close: got %v, want ErrDayClosed", err)
+	if !errors.Is(err, service.ErrVoidRequiresAdmin) {
+		t.Fatalf("void after the close: got %v, want ErrVoidRequiresAdmin", err)
 	}
 
 	if n := countPayments(t); n != 1 {
@@ -166,8 +166,8 @@ func TestCloseFlow_AnOpenPastDayDoesNotBlockToday(t *testing.T) {
 	if err := f.payments.MarkPaidManually(ctx, booking, domain.PaymentKindDeposit, domain.PaymentMethodCash, f.receptionist()); err != nil {
 		t.Fatalf("collect today: %v", err)
 	}
-	if err := f.payments.MarkUnpaidManually(ctx, booking, domain.PaymentKindDeposit, f.receptionist()); err != nil {
-		t.Fatalf("undo today: %v", err)
+	if err := f.payments.MarkUnpaidManually(ctx, booking, domain.PaymentKindDeposit, f.adminSaying("cobrado por error")); err != nil {
+		t.Fatalf("void today: %v", err)
 	}
 }
 
@@ -228,9 +228,9 @@ func TestCloseFlow_CloseAndCollectsNeverInterleave(t *testing.T) {
 	}
 }
 
-// An admin collect on a closed day racing with a receptionist's undo of the
-// same part: the undo must never wipe the collect out without a correction.
-// If the collect went through, the part ends paid.
+// An admin collect on a closed day racing with an admin void of the same
+// part: the void either finds nothing to void, or it voids the collect and
+// corrects the close. It never erases the collect without a correction.
 func TestCloseFlow_UndoCannotSlipPastAConcurrentCollect(t *testing.T) {
 	f := newCloseFlow(t)
 	ctx := context.Background()
@@ -253,7 +253,7 @@ func TestCloseFlow_UndoCannotSlipPastAConcurrentCollect(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			undoErr = f.payments.MarkUnpaidManually(ctx, booking, domain.PaymentKindDeposit, f.receptionist())
+			undoErr = f.payments.MarkUnpaidManually(ctx, booking, domain.PaymentKindDeposit, f.adminSaying("era otra reserva"))
 		}()
 		close(start)
 		wg.Wait()
@@ -261,15 +261,52 @@ func TestCloseFlow_UndoCannotSlipPastAConcurrentCollect(t *testing.T) {
 		if collectErr != nil {
 			t.Fatalf("round %d: collect: %v", i, collectErr)
 		}
-		if undoErr != nil && !errors.Is(undoErr, service.ErrDayClosed) {
-			t.Fatalf("round %d: undo: unexpected error %v", i, undoErr)
+		if undoErr != nil && !errors.Is(undoErr, service.ErrNotVoidable) {
+			t.Fatalf("round %d: void: unexpected error %v", i, undoErr)
 		}
 		var status string
 		if err := testDB.Get(&status, `SELECT deposit_status FROM bookings WHERE id = $1`, booking); err != nil {
 			t.Fatalf("round %d: %v", i, err)
 		}
-		if status != domain.PaymentStatusPaid {
-			t.Fatalf("round %d: the receptionist's undo erased the admin's collect on a closed day (undo err: %v)", i, undoErr)
+		var voidCorrections int
+		if err := testDB.Get(&voidCorrections, `SELECT count(*) FROM cash_close_corrections WHERE kind = 'undo' AND booking_id = $1`, booking); err != nil {
+			t.Fatalf("round %d: %v", i, err)
 		}
+		switch {
+		case undoErr != nil && status != domain.PaymentStatusPaid:
+			t.Fatalf("round %d: the void failed but the collect is gone", i)
+		case undoErr == nil && (status != domain.PaymentStatusUnpaid || voidCorrections != 1):
+			t.Fatalf("round %d: the void went through with status %q and %d corrections, want unpaid and 1", i, status, voidCorrections)
+		}
+	}
+}
+
+// A void on an open day is listed in that day's cash, with who and why, and
+// stops counting in its totals.
+func TestCloseFlow_AdminVoidIsListedInTheDay(t *testing.T) {
+	f := newCloseFlow(t)
+	ctx := context.Background()
+
+	booking := seedPayableBooking(t)
+	if err := f.payments.MarkPaidManually(ctx, booking, domain.PaymentKindDeposit, domain.PaymentMethodCash, f.receptionist()); err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+	if err := f.payments.MarkUnpaidManually(ctx, booking, domain.PaymentKindDeposit, f.adminSaying(" era otra reserva ")); err != nil {
+		t.Fatalf("void: %v", err)
+	}
+
+	day, err := f.closes.GetDay(ctx, f.today)
+	if err != nil {
+		t.Fatalf("GetDay: %v", err)
+	}
+	if len(day.Voids) != 1 {
+		t.Fatalf("voids: %+v", day.Voids)
+	}
+	v := day.Voids[0]
+	if v.BookingID != booking || v.Method != domain.PaymentMethodCash || v.Reason != "era otra reserva" || v.VoidedByName == "" {
+		t.Errorf("unexpected void: %+v", v)
+	}
+	if day.Totals[0].Count != 0 {
+		t.Errorf("the voided collect still counts: %+v", day.Totals[0])
 	}
 }

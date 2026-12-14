@@ -33,6 +33,7 @@ type CashCloseRepo interface {
 	GetByDate(ctx context.Context, day string) (*domain.CashClose, error)
 	Create(ctx context.Context, tx database.Tx, c *domain.CashClose) (bool, error)
 	ListCorrections(ctx context.Context, closeID int64) ([]domain.CashCloseCorrection, error)
+	ListVoids(ctx context.Context, day string) ([]domain.CashVoid, error)
 }
 
 // closeMethods are the payment methods of the close, in the order they are shown.
@@ -50,6 +51,7 @@ type CashDay struct {
 	Totals      []domain.MethodTotal
 	Close       *domain.CashClose
 	Corrections []domain.CashCloseCorrection
+	Voids       []domain.CashVoid // manual collects paid that day and voided later
 }
 
 // StaffActor is who does a change that a closed day can block: the
@@ -96,6 +98,9 @@ func (s *CashCloseService) GetDay(ctx context.Context, day string) (*CashDay, er
 	}
 
 	out := &CashDay{Date: day, Totals: orderTotals(rows), Corrections: []domain.CashCloseCorrection{}}
+	if out.Voids, err = s.repo.ListVoids(ctx, day); err != nil {
+		return nil, err
+	}
 	if close != nil {
 		out.Close = close
 		if out.Corrections, err = s.repo.ListCorrections(ctx, close.ID); err != nil {

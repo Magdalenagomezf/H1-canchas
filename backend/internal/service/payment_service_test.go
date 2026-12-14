@@ -28,6 +28,7 @@ func validXSignature(secret, dataID, requestID string) string {
 
 // mockPaymentRepo implements PaymentRepo for unit tests.
 type mockPaymentRepo struct {
+	paidDays       []string // what ManualApprovedPaidDays answers
 	createFn               func(ctx context.Context, tx database.Tx, p *domain.Payment) (int64, error)
 	getByIDFn              func(ctx context.Context, id int64) (*domain.Payment, error)
 	getLatestByBookingIDFn func(ctx context.Context, bookingID int64, kind string) (*domain.Payment, error)
@@ -42,6 +43,10 @@ func (m *mockPaymentRepo) CancelManualApproved(ctx context.Context, tx database.
 		return m.cancelManualFn(ctx, tx, bookingID, kind)
 	}
 	return 1, nil
+}
+
+func (m *mockPaymentRepo) ManualApprovedPaidDays(ctx context.Context, tx database.Tx, bookingID int64, kind string) ([]string, error) {
+	return m.paidDays, nil
 }
 
 // recordingTx is a database.Tx that remembers whether it was committed,
@@ -162,7 +167,7 @@ const (
 )
 
 func newPaymentSvc(repo *mockPaymentRepo, bookingRepo *mockBookingRepoForPayment, mp *mockMercadoPagoClient) *PaymentService {
-	return NewPaymentService(repo, bookingRepo, mp, testWebhookSecret, testBackURLBase, testWebhookURL, nil)
+	return NewPaymentService(repo, bookingRepo, mp, testWebhookSecret, testBackURLBase, testWebhookURL, nil, nil)
 }
 
 // mockNotifier implements BookingConfirmationNotifier for unit tests.
@@ -525,7 +530,7 @@ func TestPaymentService_HandleWebhook_Rejected_DoesNotConfirmBooking(t *testing.
 func TestPaymentService_MarkPaidManually_InvalidKind(t *testing.T) {
 	svc := newPaymentSvc(&mockPaymentRepo{}, &mockBookingRepoForPayment{}, &mockMercadoPagoClient{})
 
-	err := svc.MarkPaidManually(context.Background(), 1, "invalid", domain.PaymentMethodCash, 1)
+	err := svc.MarkPaidManually(context.Background(), 1, "invalid", domain.PaymentMethodCash, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if !errors.Is(err, ErrInvalidPaymentKind) {
 		t.Errorf("got %v, want ErrInvalidPaymentKind", err)
 	}
@@ -534,7 +539,7 @@ func TestPaymentService_MarkPaidManually_InvalidKind(t *testing.T) {
 func TestPaymentService_MarkPaidManually_InvalidMethod(t *testing.T) {
 	svc := newPaymentSvc(&mockPaymentRepo{}, &mockBookingRepoForPayment{}, &mockMercadoPagoClient{})
 
-	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, "invalid", 1)
+	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, "invalid", StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if !errors.Is(err, ErrInvalidPaymentMethod) {
 		t.Errorf("got %v, want ErrInvalidPaymentMethod", err)
 	}
@@ -546,7 +551,7 @@ func TestPaymentService_MarkPaidManually_BookingNotFound(t *testing.T) {
 	}
 	svc := newPaymentSvc(&mockPaymentRepo{}, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, 1)
+	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want ErrNotFound", err)
 	}
@@ -560,7 +565,7 @@ func TestPaymentService_MarkPaidManually_AlreadyPaid(t *testing.T) {
 	}
 	svc := newPaymentSvc(&mockPaymentRepo{}, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, 1)
+	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if !errors.Is(err, ErrPaymentAlreadyCompleted) {
 		t.Errorf("got %v, want ErrPaymentAlreadyCompleted", err)
 	}
@@ -576,7 +581,7 @@ func TestPaymentService_MarkPaidManually_LostRace_NoSecondRow(t *testing.T) {
 	paymentRepo := &mockPaymentRepo{}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, 1)
+	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if !errors.Is(err, ErrPaymentAlreadyCompleted) {
 		t.Errorf("got %v, want ErrPaymentAlreadyCompleted", err)
 	}
@@ -601,7 +606,7 @@ func TestPaymentService_MarkPaidManually_HappyPath_OrderOfWrites(t *testing.T) {
 	}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, 42)
+	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, StaffActor{UserID: 42, Role: domain.RoleReceptionist})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -647,7 +652,7 @@ func TestPaymentService_MarkPaidManually_LedgerFailureRollsBackFlip(t *testing.T
 	}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, 42)
+	err := svc.MarkPaidManually(context.Background(), 1, domain.PaymentKindDeposit, domain.PaymentMethodCash, StaffActor{UserID: 42, Role: domain.RoleReceptionist})
 	if !errors.Is(err, ledgerErr) {
 		t.Fatalf("got %v, want the ledger error", err)
 	}
@@ -661,7 +666,7 @@ func TestPaymentService_MarkPaidManually_LedgerFailureRollsBackFlip(t *testing.T
 func TestPaymentService_MarkUnpaidManually_InvalidKind(t *testing.T) {
 	svc := newPaymentSvc(&mockPaymentRepo{}, &mockBookingRepoForPayment{}, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, "invalid")
+	err := svc.MarkUnpaidManually(context.Background(), 1, "invalid", StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if !errors.Is(err, ErrInvalidPaymentKind) {
 		t.Errorf("got %v, want ErrInvalidPaymentKind", err)
 	}
@@ -673,7 +678,7 @@ func TestPaymentService_MarkUnpaidManually_BookingNotFound(t *testing.T) {
 	}
 	svc := newPaymentSvc(&mockPaymentRepo{}, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit)
+	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want ErrNotFound", err)
 	}
@@ -687,7 +692,7 @@ func TestPaymentService_MarkUnpaidManually_RepoReturnsFalse(t *testing.T) {
 	paymentRepo := &mockPaymentRepo{}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit)
+	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want ErrNotFound", err)
 	}
@@ -713,7 +718,7 @@ func TestPaymentService_MarkUnpaidManually_HappyPath_CancelsLedgerRow(t *testing
 	}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit)
+	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -738,7 +743,7 @@ func TestPaymentService_MarkUnpaidManually_CancelFailureRollsBackRevert(t *testi
 	}
 	svc := newPaymentSvc(paymentRepo, bookingRepo, &mockMercadoPagoClient{})
 
-	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit)
+	err := svc.MarkUnpaidManually(context.Background(), 1, domain.PaymentKindDeposit, StaffActor{UserID: 1, Role: domain.RoleReceptionist})
 	if !errors.Is(err, cancelErr) {
 		t.Fatalf("got %v, want the cancel error", err)
 	}
@@ -763,7 +768,7 @@ func webhookNotifierFixture(status, externalRef string, bookingRepo *mockBooking
 		},
 	}
 	notifier := &mockNotifier{}
-	svc := NewPaymentService(paymentRepo, bookingRepo, mp, testWebhookSecret, testBackURLBase, testWebhookURL, notifier)
+	svc := NewPaymentService(paymentRepo, bookingRepo, mp, testWebhookSecret, testBackURLBase, testWebhookURL, notifier, nil)
 	return svc, notifier
 }
 

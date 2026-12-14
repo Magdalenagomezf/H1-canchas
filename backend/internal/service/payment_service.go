@@ -20,6 +20,7 @@ type PaymentRepo interface {
 	GetLatestByBookingID(ctx context.Context, bookingID int64, kind string) (*domain.Payment, error)
 	UpdateStatus(ctx context.Context, tx database.Tx, id int64, status string, rawDetail *string, externalPaymentID *string) (bool, error)
 	CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error)
+	ManualApprovedPaidDays(ctx context.Context, tx database.Tx, bookingID int64, kind string) ([]string, error)
 }
 
 // BookingRepoForPayment es lo mínimo que el payment service necesita
@@ -52,10 +53,12 @@ type PaymentService struct {
 	backURLBase   string
 	webhookURL    string
 	notifier      BookingConfirmationNotifier // puede ser nil
+	closedDays    ClosedDayStore
 }
 
-func NewPaymentService(repo PaymentRepo, bookingRepo BookingRepoForPayment, mp MercadoPagoClient, webhookSecret, backURLBase, webhookURL string, notifier BookingConfirmationNotifier) *PaymentService {
+func NewPaymentService(repo PaymentRepo, bookingRepo BookingRepoForPayment, mp MercadoPagoClient, webhookSecret, backURLBase, webhookURL string, notifier BookingConfirmationNotifier, closedDays ClosedDayStore) *PaymentService {
 	return &PaymentService{
+		closedDays:    closedDays,
 		repo:          repo,
 		bookingRepo:   bookingRepo,
 		mp:            mp,
@@ -250,7 +253,12 @@ func (s *PaymentService) HandleWebhook(ctx context.Context, xSignature, xRequest
 
 // MarkPaidManually registra el pago de un tramo hecho fuera de Mercado Pago
 // (efectivo, transferencia, posnet).
-func (s *PaymentService) MarkPaidManually(ctx context.Context, bookingID int64, kind, method string, recordedByID int64) error {
+//
+// Money collected now belongs to today (Argentina). If today is closed, a
+// receptionist gets ErrDayClosed and an admin needs a reason: the collect
+// then corrects the close in the same transaction.
+func (s *PaymentService) MarkPaidManually(ctx context.Context, bookingID int64, kind, method string, actor StaffActor) error {
+	recordedByID := actor.UserID
 	if !isValidPaymentKind(kind) {
 		return ErrInvalidPaymentKind
 	}
@@ -282,6 +290,20 @@ func (s *PaymentService) MarkPaidManually(ctx context.Context, bookingID int64, 
 	}
 	defer tx.Rollback()
 
+	// Under the day's lock: a close of today cannot land between this check
+	// and the commit.
+	var close *domain.CashClose
+	var reason string
+	if s.closedDays != nil {
+		today, err := s.closedDays.ArgToday(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("PaymentService.MarkPaidManually: %w", err)
+		}
+		if close, reason, err = closedDayCheck(ctx, tx, s.closedDays, today, actor); err != nil {
+			return err
+		}
+	}
+
 	// The flip only applies to an unpaid part. The booking exists (read
 	// above), so false means another collect of the same part won the race.
 	updated, err := s.bookingRepo.MarkPaidManually(ctx, tx, bookingID, kind, method, recordedByID)
@@ -305,6 +327,19 @@ func (s *PaymentService) MarkPaidManually(ctx context.Context, bookingID int64, 
 		return fmt.Errorf("PaymentService.MarkPaidManually: registrando cobro: %w", err)
 	}
 
+	if close != nil {
+		detail := fmt.Sprintf("Cobro de %s de la reserva #%d: %s en %s", partLabel(kind), bookingID, formatPesos(amount), method)
+		if err := correctClosedDay(ctx, tx, s.closedDays, close, correction{
+			kind:      domain.CorrectionKindCollect,
+			bookingID: &bookingID,
+			detail:    detail,
+			reason:    reason,
+			by:        actor.UserID,
+		}); err != nil {
+			return fmt.Errorf("PaymentService.MarkPaidManually: corrigiendo el cierre: %w", err)
+		}
+	}
+
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("PaymentService.MarkPaidManually: commit: %w", err)
 	}
@@ -315,7 +350,11 @@ func (s *PaymentService) MarkPaidManually(ctx context.Context, bookingID int64, 
 // MarkUnpaidManually revierte un tramo marcado como pagado por error.
 // En la misma transacción anula el cobro manual de ese tramo en payments,
 // para que el cierre de caja deje de contarlo (la fila queda como historial).
-func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64, kind string) error {
+//
+// The undo changes the days its collects were paid on. If one of them is
+// closed, a receptionist gets ErrDayClosed and an admin needs a reason: the
+// undo then corrects each of those closes in the same transaction.
+func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64, kind string, actor StaffActor) error {
 	if !isValidPaymentKind(kind) {
 		return ErrInvalidPaymentKind
 	}
@@ -334,6 +373,25 @@ func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64
 	}
 	defer tx.Rollback()
 
+	// Days come sorted, so two undos lock them in the same order.
+	var closes []*domain.CashClose
+	var reason string
+	if s.closedDays != nil {
+		days, err := s.repo.ManualApprovedPaidDays(ctx, tx, bookingID, kind)
+		if err != nil {
+			return fmt.Errorf("PaymentService.MarkUnpaidManually: %w", err)
+		}
+		for _, day := range days {
+			close, r, err := closedDayCheck(ctx, tx, s.closedDays, day, actor)
+			if err != nil {
+				return err
+			}
+			if close != nil {
+				closes, reason = append(closes, close), r
+			}
+		}
+	}
+
 	updated, err := s.bookingRepo.MarkUnpaidManually(ctx, tx, bookingID, kind)
 	if err != nil {
 		return fmt.Errorf("PaymentService.MarkUnpaidManually: %w", err)
@@ -344,6 +402,23 @@ func (s *PaymentService) MarkUnpaidManually(ctx context.Context, bookingID int64
 
 	if _, err := s.repo.CancelManualApproved(ctx, tx, bookingID, kind); err != nil {
 		return fmt.Errorf("PaymentService.MarkUnpaidManually: anulando cobro: %w", err)
+	}
+
+	amount := booking.DepositAmount
+	if kind == domain.PaymentKindBalance {
+		amount = booking.BalanceAmount
+	}
+	for _, close := range closes {
+		detail := fmt.Sprintf("Anulación del cobro de %s de la reserva #%d (%s)", partLabel(kind), bookingID, formatPesos(amount))
+		if err := correctClosedDay(ctx, tx, s.closedDays, close, correction{
+			kind:      domain.CorrectionKindUndo,
+			bookingID: &bookingID,
+			detail:    detail,
+			reason:    reason,
+			by:        actor.UserID,
+		}); err != nil {
+			return fmt.Errorf("PaymentService.MarkUnpaidManually: corrigiendo el cierre: %w", err)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

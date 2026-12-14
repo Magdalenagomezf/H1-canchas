@@ -17,6 +17,7 @@ import (
 type mockCashCloseService struct {
 	getDayFn func(ctx context.Context, day string) (*service.CashDay, error)
 	closeFn  func(ctx context.Context, day string, countedCash float64, notes *string, closedBy int64) (*service.CashDay, error)
+	recountFn func(ctx context.Context, day string, countedCash float64, reason string, adminID int64) (*service.CashDay, error)
 }
 
 func (m *mockCashCloseService) GetDay(ctx context.Context, day string) (*service.CashDay, error) {
@@ -157,6 +158,95 @@ func TestCashCloseController_Close_ErrorMapping(t *testing.T) {
 
 		if w.Code != tc.want {
 			t.Errorf("%v: got %d, want %d", tc.err, w.Code, tc.want)
+		}
+	}
+}
+
+func (m *mockCashCloseService) Recount(ctx context.Context, day string, countedCash float64, reason string, adminID int64) (*service.CashDay, error) {
+	return m.recountFn(ctx, day, countedCash, reason, adminID)
+}
+
+func TestCashCloseController_GetDay_ListsTheCorrections(t *testing.T) {
+	booking := int64(9)
+	r := newCashCloseRouter(&mockCashCloseService{getDayFn: func(_ context.Context, day string) (*service.CashDay, error) {
+		return &service.CashDay{Date: day, Close: &domain.CashClose{ExpectedCash: 150, CountedCash: 150}, Corrections: []domain.CashCloseCorrection{{
+			Kind: domain.CorrectionKindCollect, BookingID: &booking, Detail: "Cobro", Reason: "se olvidó",
+			Before: domain.CloseAmounts{}, After: domain.CloseAmounts{ExpectedCash: 150},
+			CorrectedBy: 1, CorrectedByName: "Admin",
+		}}}, nil
+	}})
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/admin/cash-close?date=2026-12-10", nil))
+
+	var resp struct {
+		Close struct {
+			Corrections []map[string]any `json:"corrections"`
+		} `json:"close"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	if len(resp.Close.Corrections) != 1 {
+		t.Fatalf("corrections: %s", w.Body.String())
+	}
+	c := resp.Close.Corrections[0]
+	after := c["after"].(map[string]any)
+	if c["kind"] != "collect" || c["booking_id"] != 9.0 || c["reason"] != "se olvidó" ||
+		c["corrected_by_name"] != "Admin" || after["expected_cash"] != 150.0 {
+		t.Errorf("unexpected correction: %v", c)
+	}
+}
+
+func newRecountRouter(svc cashCloseServiceI) *gin.Engine {
+	r := gin.New()
+	r.Use(withAuth(1, domain.RoleAdmin))
+	r.PATCH("/admin/cash-close", NewCashCloseController(svc).Recount)
+	return r
+}
+
+func patchRecount(r *gin.Engine, body map[string]any) *httptest.ResponseRecorder {
+	raw, _ := json.Marshal(body)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPatch, "/admin/cash-close", bytes.NewReader(raw)))
+	return w
+}
+
+func TestCashCloseController_Recount_PassesTheAdminAndReason(t *testing.T) {
+	var gotAdmin int64
+	var gotReason string
+	r := newRecountRouter(&mockCashCloseService{recountFn: func(_ context.Context, day string, counted float64, reason string, adminID int64) (*service.CashDay, error) {
+		gotAdmin, gotReason = adminID, reason
+		return &service.CashDay{Date: day, Close: &domain.CashClose{CountedCash: counted}}, nil
+	}})
+
+	w := patchRecount(r, map[string]any{"date": "2026-12-13", "counted_cash": 1500, "reason": "recontamos"})
+
+	if w.Code != http.StatusOK || gotAdmin != 1 || gotReason != "recontamos" {
+		t.Fatalf("got %d admin=%d reason=%q (body=%s)", w.Code, gotAdmin, gotReason, w.Body.String())
+	}
+}
+
+func TestCashCloseController_Recount_ErrorMapping(t *testing.T) {
+	cases := []struct {
+		err  error
+		want int
+		code string
+	}{
+		{service.ErrNotFound, http.StatusNotFound, ""},
+		{service.ErrCorrectionReasonRequired, http.StatusBadRequest, "correction_reason_required"},
+		{service.ErrCorrectionReasonTooLong, http.StatusBadRequest, ""},
+		{service.ErrInvalidCountedCash, http.StatusBadRequest, ""},
+	}
+	for _, tc := range cases {
+		r := newRecountRouter(&mockCashCloseService{recountFn: func(context.Context, string, float64, string, int64) (*service.CashDay, error) {
+			return nil, tc.err
+		}})
+
+		w := patchRecount(r, map[string]any{"date": "2026-12-13", "counted_cash": 10, "reason": "x"})
+
+		var resp map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		if w.Code != tc.want || (tc.code != "" && resp["code"] != tc.code) {
+			t.Errorf("%v: got %d %v, want %d %q", tc.err, w.Code, resp, tc.want, tc.code)
 		}
 	}
 }

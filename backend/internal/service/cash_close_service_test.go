@@ -8,19 +8,47 @@ import (
 	"time"
 
 	"H1-canchas/internal/domain"
+	"H1-canchas/pkg/database"
 )
 
+// fakeCashCloseRepo keeps closes and corrections in memory. It is also the
+// ClosedDayStore of the payment service tests.
 type fakeCashCloseRepo struct {
-	totals  []domain.MethodTotal
-	closes  map[string]*domain.CashClose
-	created *domain.CashClose
+	today       string
+	totals      []domain.MethodTotal
+	closes      map[string]*domain.CashClose
+	created     *domain.CashClose
+	corrections []domain.CashCloseCorrection
+	locked      []string
 }
 
 func newFakeCashCloseRepo(totals ...domain.MethodTotal) *fakeCashCloseRepo {
-	return &fakeCashCloseRepo{totals: totals, closes: map[string]*domain.CashClose{}}
+	return &fakeCashCloseRepo{today: "2026-12-14", totals: totals, closes: map[string]*domain.CashClose{}}
 }
 
-func (f *fakeCashCloseRepo) TotalsByMethod(_ context.Context, _ string) ([]domain.MethodTotal, error) {
+// closeDay stores a close of day, as if a receptionist had closed it.
+func (f *fakeCashCloseRepo) closeDay(day string, a domain.CloseAmounts) *domain.CashClose {
+	date, _ := time.Parse("2006-01-02", day)
+	c := &domain.CashClose{ID: int64(len(f.closes) + 1), CloseDate: date, ClosedBy: 7}
+	setAmounts(c, a)
+	f.closes[day] = c
+	return c
+}
+
+func (f *fakeCashCloseRepo) BeginTx(context.Context) (database.Tx, error) { return &recordingTx{}, nil }
+
+func (f *fakeCashCloseRepo) LockDay(_ context.Context, _ database.Tx, day string) error {
+	f.locked = append(f.locked, day)
+	return nil
+}
+
+func (f *fakeCashCloseRepo) ArgToday(context.Context, database.Tx) (string, error) { return f.today, nil }
+
+func (f *fakeCashCloseRepo) TotalsByMethod(context.Context, string) ([]domain.MethodTotal, error) {
+	return f.totals, nil
+}
+
+func (f *fakeCashCloseRepo) TotalsByMethodTx(context.Context, database.Tx, string) ([]domain.MethodTotal, error) {
 	return f.totals, nil
 }
 
@@ -28,14 +56,47 @@ func (f *fakeCashCloseRepo) GetByDate(_ context.Context, day string) (*domain.Ca
 	return f.closes[day], nil
 }
 
-func (f *fakeCashCloseRepo) Create(_ context.Context, c *domain.CashClose) (bool, error) {
+func (f *fakeCashCloseRepo) GetByDateTx(_ context.Context, _ database.Tx, day string) (*domain.CashClose, error) {
+	if c := f.closes[day]; c != nil {
+		copy := *c
+		return &copy, nil
+	}
+	return nil, nil
+}
+
+func (f *fakeCashCloseRepo) Create(_ context.Context, _ database.Tx, c *domain.CashClose) (bool, error) {
 	day := c.CloseDate.Format("2006-01-02")
 	if _, ok := f.closes[day]; ok {
 		return false, nil
 	}
+	c.ID = int64(len(f.closes) + 1)
 	f.created = c
 	f.closes[day] = c
 	return true, nil
+}
+
+func (f *fakeCashCloseRepo) UpdateAmounts(_ context.Context, _ database.Tx, closeID int64, a domain.CloseAmounts) error {
+	for _, c := range f.closes {
+		if c.ID == closeID {
+			setAmounts(c, a)
+		}
+	}
+	return nil
+}
+
+func (f *fakeCashCloseRepo) AddCorrection(_ context.Context, _ database.Tx, c *domain.CashCloseCorrection) error {
+	f.corrections = append(f.corrections, *c)
+	return nil
+}
+
+func (f *fakeCashCloseRepo) ListCorrections(_ context.Context, closeID int64) ([]domain.CashCloseCorrection, error) {
+	out := []domain.CashCloseCorrection{}
+	for _, c := range f.corrections {
+		if c.CloseID == closeID {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 func newCashCloseServiceAt(repo CashCloseRepo, today string) *CashCloseService {
@@ -71,8 +132,8 @@ func TestCashCloseService_GetDay_ReturnsTheFourMethodsInOrder(t *testing.T) {
 			t.Errorf("row %d: got %+v, want %+v", i, day.Totals[i], want[i])
 		}
 	}
-	if day.Close != nil {
-		t.Errorf("expected an open day, got %+v", day.Close)
+	if day.Close != nil || len(day.Corrections) != 0 {
+		t.Errorf("expected an open day, got %+v / %+v", day.Close, day.Corrections)
 	}
 }
 
@@ -86,7 +147,7 @@ func TestCashCloseService_GetDay_RejectsAnInvalidDate(t *testing.T) {
 	}
 }
 
-func TestCashCloseService_Close_StoresTheExpectedSnapshotAndTheDifference(t *testing.T) {
+func TestCashCloseService_Close_StoresTheExpectedSnapshotUnderTheDayLock(t *testing.T) {
 	repo := newFakeCashCloseRepo(
 		domain.MethodTotal{Method: domain.PaymentMethodCash, Total: 1500.5, Count: 2},
 		domain.MethodTotal{Method: domain.PaymentMethodTransfer, Total: 200, Count: 1},
@@ -106,6 +167,9 @@ func TestCashCloseService_Close_StoresTheExpectedSnapshotAndTheDifference(t *tes
 		c.ExpectedMercadoPago != 150 || c.CountedCash != 1400 || c.ClosedBy != 7 ||
 		c.Notes == nil || *c.Notes != "faltó cambio" {
 		t.Errorf("unexpected close stored: %+v", c)
+	}
+	if len(repo.locked) != 1 || repo.locked[0] != "2026-12-14" {
+		t.Errorf("locked days: %v, want [2026-12-14]", repo.locked)
 	}
 	if day.Close == nil {
 		t.Fatal("the closed day has no close")
@@ -171,5 +235,74 @@ func TestCashCloseService_Close_BlankNotesAreStoredAsNone(t *testing.T) {
 	}
 	if repo.created.Notes != nil {
 		t.Errorf("got notes %q, want none", *repo.created.Notes)
+	}
+}
+
+func TestCashCloseService_Recount_RefreshesTheCloseAndLogsBeforeAndAfter(t *testing.T) {
+	repo := newFakeCashCloseRepo(
+		domain.MethodTotal{Method: domain.PaymentMethodCash, Total: 1500, Count: 1},
+		domain.MethodTotal{Method: domain.PaymentMethodMercadoPago, Total: 900, Count: 1},
+	)
+	repo.closeDay("2026-12-13", domain.CloseAmounts{ExpectedCash: 1500, CountedCash: 1400})
+	s := newCashCloseServiceAt(repo, "2026-12-14")
+
+	day, err := s.Recount(context.Background(), "2026-12-13", 1500, "  recontamos  ", 1)
+	if err != nil {
+		t.Fatalf("Recount: %v", err)
+	}
+
+	if day.Close.CountedCash != 1500 || day.Close.ExpectedMercadoPago != 900 {
+		t.Errorf("close not refreshed: %+v", day.Close)
+	}
+	if len(day.Corrections) != 1 {
+		t.Fatalf("corrections: %+v", day.Corrections)
+	}
+	c := day.Corrections[0]
+	want := domain.CashCloseCorrection{
+		CloseID:     day.Close.ID,
+		Kind:        domain.CorrectionKindRecount,
+		Detail:      "Recuento del efectivo: $ 1.400 → $ 1.500",
+		Reason:      "recontamos",
+		Before:      domain.CloseAmounts{ExpectedCash: 1500, CountedCash: 1400},
+		After:       domain.CloseAmounts{ExpectedCash: 1500, ExpectedMercadoPago: 900, CountedCash: 1500},
+		CorrectedBy: 1,
+	}
+	if c.CloseID != want.CloseID || c.Kind != want.Kind || c.Detail != want.Detail || c.Reason != want.Reason ||
+		c.Before != want.Before || c.After != want.After || c.CorrectedBy != want.CorrectedBy || c.BookingID != nil {
+		t.Errorf("got %+v, want %+v", c, want)
+	}
+	if len(repo.locked) != 1 || repo.locked[0] != "2026-12-13" {
+		t.Errorf("locked days: %v", repo.locked)
+	}
+}
+
+func TestCashCloseService_Recount_Errors(t *testing.T) {
+	cases := []struct {
+		name    string
+		day     string
+		counted float64
+		reason  string
+		want    error
+	}{
+		{"open day", "2026-12-12", 10, "x", ErrNotFound},
+		{"blank reason", "2026-12-13", 10, "   ", ErrCorrectionReasonRequired},
+		{"reason too long", "2026-12-13", 10, strings.Repeat("a", 501), ErrCorrectionReasonTooLong},
+		{"negative cash", "2026-12-13", -1, "x", ErrInvalidCountedCash},
+		{"invalid date", "ayer", 10, "x", ErrInvalidCloseDate},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newFakeCashCloseRepo()
+			repo.closeDay("2026-12-13", domain.CloseAmounts{CountedCash: 5})
+			s := newCashCloseServiceAt(repo, "2026-12-14")
+
+			_, err := s.Recount(context.Background(), tc.day, tc.counted, tc.reason, 1)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			if len(repo.corrections) != 0 || repo.closes["2026-12-13"].CountedCash != 5 {
+				t.Error("a rejected recount changed the close")
+			}
+		})
 	}
 }

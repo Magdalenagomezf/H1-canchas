@@ -7,6 +7,7 @@ import (
 
 	"H1-canchas/internal/domain"
 	"H1-canchas/internal/repository"
+	"H1-canchas/pkg/database"
 )
 
 // insertLedgerRow writes a payments row with an explicit paid_at, so tests
@@ -55,8 +56,10 @@ func TestCashCloseRepo_TotalsByMethod_CountsOnlyCollectedMoneyOfTheArgentinaDay(
 	}
 
 	want := []domain.MethodTotal{
-		{Method: domain.PaymentMethodCash, Total: 1500.5, Count: 2},
+			{Method: domain.PaymentMethodCash, Total: 1500.5, Count: 2},
+		{Method: domain.PaymentMethodTransfer},
 		{Method: domain.PaymentMethodPosnet, Total: 300, Count: 1},
+		{Method: domain.PaymentMethodMercadoPago},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v, want %+v", got, want)
@@ -97,14 +100,14 @@ func TestCashCloseRepo_Create_StoresTheCloseOncePerDay(t *testing.T) {
 		Notes:               &notes,
 		ClosedBy:            staff,
 	}
-	created, err := repo.Create(context.Background(), first)
+	created, err := createClose(t, repo, first)
 	if err != nil || !created {
 		t.Fatalf("first Create: created=%v err=%v", created, err)
 	}
 
 	second := *first
 	second.CountedCash = 9999
-	created, err = repo.Create(context.Background(), &second)
+	created, err = createClose(t, repo, &second)
 	if err != nil {
 		t.Fatalf("second Create: %v", err)
 	}
@@ -121,4 +124,22 @@ func TestCashCloseRepo_Create_StoresTheCloseOncePerDay(t *testing.T) {
 		got.Notes == nil || *got.Notes != notes || got.CloseDate.Format("2006-01-02") != "2026-12-10" {
 		t.Errorf("unexpected close: %+v", got)
 	}
+}
+
+// createClose stores c in its own transaction and reports whether it was new.
+func createClose(t *testing.T, repo interface {
+	BeginTx(ctx context.Context) (database.Tx, error)
+	Create(ctx context.Context, tx database.Tx, c *domain.CashClose) (bool, error)
+}, c *domain.CashClose) (bool, error) {
+	t.Helper()
+	tx, err := repo.BeginTx(context.Background())
+	if err != nil {
+		t.Fatalf("BeginTx: %v", err)
+	}
+	defer tx.Rollback()
+	created, err := repo.Create(context.Background(), tx, c)
+	if err != nil {
+		return false, err
+	}
+	return created, tx.Commit()
 }

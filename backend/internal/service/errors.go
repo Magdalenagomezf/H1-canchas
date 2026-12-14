@@ -75,11 +75,15 @@ var (
 	ErrMercadoPagoUnavailable          = errors.New("mercado pago no está disponible en este momento")
 
 	// cierre del día
-	ErrInvalidCloseDate     = errors.New("fecha de cierre inválida")
-	ErrCloseDateInFuture    = errors.New("no se puede cerrar un día que todavía no llegó")
-	ErrInvalidCountedCash   = errors.New("el efectivo contado no puede ser negativo")
-	ErrCloseNotesTooLong    = errors.New("la nota no puede superar los 500 caracteres")
-	ErrDayAlreadyClosed     = errors.New("ese día ya está cerrado")
+	ErrInvalidCloseDate   = errors.New("fecha de cierre inválida")
+	ErrCloseDateInFuture  = errors.New("no se puede cerrar un día que todavía no llegó")
+	ErrInvalidCountedCash = errors.New("el efectivo contado no puede ser negativo")
+	ErrCloseNotesTooLong  = errors.New("la nota no puede superar los 500 caracteres")
+	ErrDayAlreadyClosed   = errors.New("ese día ya está cerrado")
+	// A receptionist tried to collect or undo a collect of a closed day.
+	ErrDayClosed                = errors.New("La caja de ese día ya está cerrada. Pedile al admin que haga la corrección.")
+	ErrCorrectionReasonRequired = errors.New("el día está cerrado: escribí el motivo de la corrección")
+	ErrCorrectionReasonTooLong  = errors.New("el motivo no puede superar los 500 caracteres")
 
 	// turnos fijos y bloqueos de mantenimiento
 	ErrInvalidWeekday        = errors.New("día de la semana inválido")

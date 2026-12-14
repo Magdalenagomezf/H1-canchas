@@ -29,4 +29,6 @@ type MarkPaymentRequest struct {
 	Kind          string  `json:"kind" binding:"required,oneof=deposit balance"`
 	PaymentStatus string  `json:"payment_status" binding:"required,oneof=paid unpaid"`
 	PaymentMethod *string `json:"payment_method,omitempty"`
+	// Reason is required from an admin when the change touches a closed day.
+	Reason *string `json:"reason,omitempty"`
 }

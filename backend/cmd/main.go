@@ -111,6 +111,7 @@ func main() {
 	bookingBatchCtrl := controllers.NewBookingBatchController(bookingBatchService)
 
 	paymentRepo := repository.NewPaymentRepository(db)
+	cashCloseRepo := repository.NewCashCloseRepository(db)
 
 	var emailSender service.EmailSender
 	if cfg.ResendAPIKey == "" {
@@ -125,10 +126,10 @@ func main() {
 	passwordResetService := service.NewPasswordResetService(userRepo, passwordResetRepo, emailSender, cfg.FrontendURL)
 	passwordResetCtrl := controllers.NewPasswordResetController(passwordResetService)
 
-	paymentService := service.NewPaymentService(paymentRepo, bookingRepo, mpClient, cfg.MPWebhookSecret, cfg.AllowedOrigin, cfg.MPWebhookURL, notificationService)
+	paymentService := service.NewPaymentService(paymentRepo, bookingRepo, mpClient, cfg.MPWebhookSecret, cfg.AllowedOrigin, cfg.MPWebhookURL, notificationService, cashCloseRepo)
 	paymentCtrl := controllers.NewPaymentController(paymentService)
 
-	cashCloseService := service.NewCashCloseService(repository.NewCashCloseRepository(db))
+	cashCloseService := service.NewCashCloseService(cashCloseRepo)
 	cashCloseCtrl := controllers.NewCashCloseController(cashCloseService)
 
 	r := gin.Default()
@@ -198,6 +199,7 @@ func main() {
 		protected.PATCH("/bookings/:id/payment", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), paymentCtrl.MarkPayment)
 		protected.GET("/admin/cash-close", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), cashCloseCtrl.GetDay)
 		protected.POST("/admin/cash-close", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), cashCloseCtrl.Close)
+		protected.PATCH("/admin/cash-close", middleware.RequireRole(domain.RoleAdmin), cashCloseCtrl.Recount)
 	}
 
 	log.Println("Servidor corriendo en puerto " + cfg.Port)

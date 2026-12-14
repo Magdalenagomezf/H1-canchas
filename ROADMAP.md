@@ -103,9 +103,13 @@ Decidido (2026-11-09, D5):
 
 **Decidido (2026-12-14):** los cobros anteriores al registro quedan **fuera del cierre de caja**, porque son de prueba. Antes de inaugurar se vacía la base de PROD (ver E19).
 
+**Decidido (2026-12-14):** **un cierre por día para todo el complejo**, no por turno ni por recepcionista. Más simple; la contra es que una diferencia de efectivo no dice de quién es si atienden varios en el día. Se puede pasar a cierre por turno más adelante.
+
+**Pendiente (hablar con el cliente):** si el cajón arranca el día con un **fondo para cambio** y si se **saca plata del cajón** durante el día (compras, retiros del dueño). Hoy el efectivo esperado es solo lo cobrado en efectivo; si existe alguna de las dos cosas, el cierre marca diferencias que no son reales. Se suma sin rehacer el cierre.
+
 Tareas:
 - [x] **Registro de cobros (2026-12-14):** una fila por cada plata que entra, con monto, medio, fecha y hora, y quién cobró (migración `012`). El cobro y su fila se guardan juntos; cobrar dos veces lo mismo (doble clic o dos recepcionistas a la vez) no duplica la fila, y deshacer un cobro anula su fila. Por ahora cubre seña y saldo: los consumos y la venta de mostrador se suman con E6.
-- [ ] Cierre del día: lo esperado por medio de pago, el efectivo contado por el recepcionista y la diferencia.
+- [x] **Cierre del día (2026-12-14):** pestaña "Caja" del panel. Muestra lo que entró por medio de pago; el recepcionista carga el efectivo contado (y una nota si hace falta) y ve la diferencia antes de confirmar. El cierre guarda una foto de lo esperado (migración `013`) y no se puede cerrar dos veces el mismo día ni un día que no llegó. Si después del cierre cambia un cobro de ese día, la pantalla lo avisa (lo resuelve el bloqueo de abajo).
 - [ ] Revisión del cierre por el admin.
 - [ ] Bloqueo del día cerrado y correcciones del admin con registro.
 - [ ] Exportar el cierre a PDF.

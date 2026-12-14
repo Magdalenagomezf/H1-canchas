@@ -71,7 +71,7 @@ CI (`.github/workflows/ci.yml`) runs on every PR and push to `main`: backend `go
 
 Deploys go only through `.github/workflows/deploy.yml`, triggered when CI passes on `main`: deploy to QA → smoke → API integration → E2E against QA → manual approval (GitHub environment `production`) → deploy to PROD → smoke. Each run deploys the commit CI verified (Render deploy hook with `ref=<sha>`, Vercel CLI from a checkout of that commit); provider auto-deploys are off. Setup, migrations, promotion and rollback: `docs/DEPLOY.md`.
 
-There is no migration runner wired into the app — migrations in `backend/migrations/` must be applied manually against the PostgreSQL database (e.g. with `psql`). Run them in order (001 → 012).
+There is no migration runner wired into the app — migrations in `backend/migrations/` must be applied manually against the PostgreSQL database (e.g. with `psql`). Run them in order (001 → 013).
 
 ## Environment
 
@@ -112,12 +112,14 @@ Online bookings start as `pending` with a hold (`expires_at`, default 20 min) to
 
 **Payment ledger ("registro de cobros"):** `payments` is also the record of collected money, for the daily cash close. Money came in when `status = 'approved'` and `paid_at` is set; `method` and `recorded_by` (staff, NULL for Mercado Pago) say how and who. Manual collects (`PATCH /bookings/:id/payment`) flip the booking and insert the row in one transaction; the flip is conditional (`*_status <> 'paid'`), so a double or concurrent collect of the same part answers 409 and writes no second row. Undoing a collect marks the manual row `cancelled` in the same transaction. Mercado Pago rows get `paid_at` the first time the webhook records `approved`. Rows written before migration 012 have `paid_at` NULL and stay out of the cash close (test data).
 
+**Daily cash close ("cierre del día"):** one close per calendar day (Argentina time) for the whole venue. `GET /admin/cash-close?date=` sums the ledger of that day by method (always the four methods, in order) and returns the close or `null`. `POST /admin/cash-close` `{date, counted_cash, notes?}` stores a snapshot of the expected amounts with the cash the staff member counted (`closed_by` comes from the token); the difference is counted minus expected cash. A second close of the same day answers 409 (UNIQUE on `close_date`), a future day 400. Opening float and cash taken out of the drawer are not modeled yet (pending decision).
+
 **Booking batches:** staff can create recurring weekly bookings (`recurring_teacher`) or maintenance blocks (`maintenance`). Both materialize real `confirmed` bookings tagged with `batch_id` (max range 366 days); already-taken dates are skipped. Cancelling a batch cancels only today's and future bookings.
 
 **Route access summary:**
 - Public: `GET /health` (pings the database: 200 `{status, db, commit}`, or 503 when the database is unreachable; `commit` comes from `APP_COMMIT`, then `RENDER_GIT_COMMIT` (set by Render), then the git revision embedded at build time, `unknown` under `go run`), `GET /spaces`, `GET /spaces/:id`, `GET /spaces/:id/slots`, `POST /payments/webhook`, `POST /auth/register`, `POST /auth/login`, `POST /auth/google`, `POST /auth/password-reset`, `POST /auth/password-reset/confirm`, `POST /auth/password-reset/check`
 - Any authenticated user: `GET /me`, `PATCH /me`, `POST /bookings`, `GET /bookings` (own bookings), `GET /bookings/:id`, `PATCH /bookings/:id/cancel`, `POST /bookings/:id/payments`
-- Receptionist: `PUT /spaces/:id`, `GET /admin/bookings`, `POST /bookings/manual`, `POST /bookings/recurring`, `POST /bookings/block`, `GET /bookings/batches`, `PATCH /bookings/batches/:id/cancel`, `PATCH /bookings/:id/payment`
+- Receptionist: `PUT /spaces/:id`, `GET /admin/bookings`, `POST /bookings/manual`, `POST /bookings/recurring`, `POST /bookings/block`, `GET /bookings/batches`, `PATCH /bookings/batches/:id/cancel`, `PATCH /bookings/:id/payment`, `GET /admin/cash-close?date=YYYY-MM-DD`, `POST /admin/cash-close`
 - Admin: all of the above + `POST /spaces`, `POST /spaces/:id/slots`, `DELETE /spaces/:id`, `DELETE /admin/spaces/:id`, `GET/POST /admin/users`, `PATCH /admin/users/:id/role`, `DELETE /admin/users/:id`
 
 Only admins can create spaces — receptionists can edit them but not create them (business decision).

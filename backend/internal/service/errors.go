@@ -74,6 +74,13 @@ var (
 	ErrCancelRequiresStaffAfterPayment = errors.New("una vez pagada la seña, solo el staff puede cancelar la reserva")
 	ErrMercadoPagoUnavailable          = errors.New("mercado pago no está disponible en este momento")
 
+	// cierre del día
+	ErrInvalidCloseDate     = errors.New("fecha de cierre inválida")
+	ErrCloseDateInFuture    = errors.New("no se puede cerrar un día que todavía no llegó")
+	ErrInvalidCountedCash   = errors.New("el efectivo contado no puede ser negativo")
+	ErrCloseNotesTooLong    = errors.New("la nota no puede superar los 500 caracteres")
+	ErrDayAlreadyClosed     = errors.New("ese día ya está cerrado")
+
 	// turnos fijos y bloqueos de mantenimiento
 	ErrInvalidWeekday        = errors.New("día de la semana inválido")
 	ErrInvalidDateRange      = errors.New("el rango de fechas es inválido")

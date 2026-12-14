@@ -203,3 +203,31 @@ test('staff manual booking is confirmed and validates its input', async () => {
   expect(created.status()).toBe(201);
   expect(await created.json()).toMatchObject({ status: 'confirmed', customer: { name: 'API Manual' } });
 });
+
+// A close cannot be undone and these tests also run against QA, so they never
+// close a day: they only read one and check what a close rejects.
+test('the cash close reads a day by method and rejects invalid closes', async () => {
+  const res = await admin.get(`/admin/cash-close?date=${argDay(0)}`);
+  expect(res.status()).toBe(200);
+  const day = await res.json();
+  expect(day.date).toBe(argDay(0));
+  expect(day.totals.map((t: { method: string }) => t.method)).toEqual([
+    'efectivo', 'transferencia', 'posnet', 'mercado_pago',
+  ]);
+  expect(day).toHaveProperty('close');
+
+  expect((await admin.get('/admin/cash-close?date=14-12-2026')).status()).toBe(400);
+  expect((await admin.post('/admin/cash-close', { data: { date: tomorrow, counted_cash: 0 } })).status()).toBe(400);
+  expect((await admin.post('/admin/cash-close', { data: { date: argDay(0) } })).status()).toBe(400);
+  expect(
+    (await admin.post('/admin/cash-close', { data: { date: argDay(0), counted_cash: -1 } })).status(),
+  ).toBe(400);
+
+  const c = await registerCustomer('API Cash');
+  const customer = await loginAs(c.phone, c.password);
+  expect((await customer.get(`/admin/cash-close?date=${argDay(0)}`)).status()).toBe(403);
+  expect(
+    (await customer.post('/admin/cash-close', { data: { date: argDay(0), counted_cash: 0 } })).status(),
+  ).toBe(403);
+  await customer.dispose();
+});

@@ -1,0 +1,26 @@
+package domain
+
+import "time"
+
+// MethodTotal is what came in through one payment method on a day.
+type MethodTotal struct {
+	Method string  `db:"method"`
+	Total  float64 `db:"total"`
+	Count  int     `db:"count"`
+}
+
+// CashClose is the close of one calendar day (Argentina time) for the whole
+// venue. Expected* are a snapshot taken when the day was closed.
+type CashClose struct {
+	ID                  int64     `db:"id"`
+	CloseDate           time.Time `db:"close_date"`
+	ExpectedCash        float64   `db:"expected_cash"`
+	ExpectedTransfer    float64   `db:"expected_transfer"`
+	ExpectedPosnet      float64   `db:"expected_posnet"`
+	ExpectedMercadoPago float64   `db:"expected_mercado_pago"`
+	CountedCash         float64   `db:"counted_cash"`
+	Notes               *string   `db:"notes"`
+	ClosedBy            int64     `db:"closed_by"`
+	ClosedByName        string    `db:"closed_by_name"`
+	ClosedAt            time.Time `db:"closed_at"`
+}

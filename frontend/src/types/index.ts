@@ -112,3 +112,31 @@ export interface AuthResponse {
   token: string;
   user: User;
 }
+
+export type CloseMethod = 'efectivo' | 'transferencia' | 'posnet' | 'mercado_pago';
+
+export interface MethodTotal {
+  method: CloseMethod;
+  total: number;
+  count: number;
+}
+
+export interface CashClose {
+  expected_cash: number;
+  expected_transfer: number;
+  expected_posnet: number;
+  expected_mercado_pago: number;
+  counted_cash: number;
+  cash_difference: number; // counted minus expected cash: negative means money is missing
+  notes: string | null;
+  closed_by: number;
+  closed_by_name: string;
+  closed_at: string;
+}
+
+/** A day of the cash close (GET /admin/cash-close). `close` is null while the day is open. */
+export interface CashDay {
+  date: string;
+  totals: MethodTotal[];
+  close: CashClose | null;
+}

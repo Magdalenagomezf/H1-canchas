@@ -128,6 +128,9 @@ func main() {
 	paymentService := service.NewPaymentService(paymentRepo, bookingRepo, mpClient, cfg.MPWebhookSecret, cfg.AllowedOrigin, cfg.MPWebhookURL, notificationService)
 	paymentCtrl := controllers.NewPaymentController(paymentService)
 
+	cashCloseService := service.NewCashCloseService(repository.NewCashCloseRepository(db))
+	cashCloseCtrl := controllers.NewCashCloseController(cashCloseService)
+
 	r := gin.Default()
 
 	r.Use(func(c *gin.Context) {
@@ -193,6 +196,8 @@ func main() {
 		// Payments
 		protected.POST("/bookings/:id/payments", paymentCtrl.GeneratePreference)
 		protected.PATCH("/bookings/:id/payment", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), paymentCtrl.MarkPayment)
+		protected.GET("/admin/cash-close", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), cashCloseCtrl.GetDay)
+		protected.POST("/admin/cash-close", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), cashCloseCtrl.Close)
 	}
 
 	log.Println("Servidor corriendo en puerto " + cfg.Port)

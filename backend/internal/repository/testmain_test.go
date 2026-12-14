@@ -81,6 +81,7 @@ func applyMigrations(db *sqlx.DB) error {
 		"010_google_login.sql",
 		"011_password_reset_tokens.sql",
 		"012_payment_ledger.sql",
+		"013_cash_closes.sql",
 	}
 
 	for _, f := range files {
@@ -98,7 +99,7 @@ func applyMigrations(db *sqlx.DB) error {
 // truncateAll wipes all tables before each test.
 func truncateAll(t *testing.T) {
 	t.Helper()
-	_, err := testDB.Exec("TRUNCATE users, spaces, space_slots, bookings, payments, booking_batches, password_reset_tokens CASCADE")
+	_, err := testDB.Exec("TRUNCATE users, spaces, space_slots, bookings, payments, booking_batches, password_reset_tokens, cash_closes CASCADE")
 	if err != nil {
 		t.Fatalf("truncateAll: %v", err)
 	}

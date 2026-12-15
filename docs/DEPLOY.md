@@ -85,7 +85,7 @@ Los secrets de PROD viven solo en `production`: ningún otro job puede leerlos.
 ## Pasar un cambio a PROD
 
 1. Mergeá el PR a `main`.
-2. Esperá a que el workflow **Deploy** termine el job de QA (deploy, smoke, integración y E2E). Si querés, probalo a mano en QA.
+2. Esperá a que el workflow **Deploy** termine sus tres jobs de QA, en orden: **QA deploy** (deploy y smoke), **QA API integration** y **QA E2E**. Si uno falla, los siguientes no corren y no se pide aprobación; podés reintentar solo ese job ("Re-run failed jobs"). Si falla con "commit" distinto, es que un merge más nuevo desplegó en QA en el medio: aprobá la corrida más nueva, no esa. Si querés, probalo a mano en QA.
 3. En Actions → la corrida → **Review deployments** → marcá `production` → **Approve and deploy**.
 4. El job de PROD despliega y corre el smoke. Verde = publicado.
 
@@ -116,10 +116,11 @@ Supabase pausa una base gratuita tras una semana sin uso, y queda caída hasta r
 
 ## Limpieza de QA
 
-Los tests de integración y E2E corren contra QA y dejan sus datos: canchas "E2E …" con sus reservas y cobros, y clientes de prueba. `.github/workflows/qa-cleanup.yml` los borra todas las noches con `scripts/qa-cleanup.sql`. También se puede correr a mano (Actions → QA cleanup → Run workflow); si destildás la opción, solo muestra qué borraría.
+Los tests de integración y E2E corren contra QA y dejan sus datos: canchas "E2E …" con sus reservas y cobros, y clientes de prueba. El job **QA E2E** los borra con `scripts/qa-cleanup.sql` apenas terminan los tests (pasen o fallen). También se puede correr a mano (Actions → QA cleanup → Run workflow); si destildás la opción, solo muestra qué borraría.
 
 - Borra solo lo que los tests marcan: canchas llamadas "E2E …" con la descripción "Creado por los tests E2E" (y todo lo que cuelga de ellas) y clientes con mail `e2e-…@example.com` sin reservas. Nunca borra cierres de caja, ni el admin de los E2E, ni datos cargados a mano. CI comprueba esto en cada PR contra su base descartable.
-- Deja lo de los últimos 20 minutos, para no borrarle los datos a una corrida de tests que está en curso.
+- Nunca le borra los datos a una corrida de tests en curso: el job la salta si un merge más nuevo ya desplegó en QA (esa corrida limpia al terminar), y la corrida a mano deja lo de los últimos 20 minutos.
+- Si la limpieza falla (por ejemplo, Supabase en mantenimiento), no se borra nada, queda un aviso en el job y PROD se puede aprobar igual: la próxima corrida limpia lo que quedó.
 - Configuración, una sola vez: en Supabase, proyecto de QA → **Connect** → copiá la cadena **Session pooler** (los runners de GitHub no tienen IPv6 y la conexión directa sí lo necesita), reemplazá `[YOUR-PASSWORD]` por la contraseña de la base y guardala como secret `QA_DATABASE_URL` del environment `qa`.
 - A mano desde tu compu (prueba sin borrar; agregá `-v apply=1` para borrar): `psql "<cadena de QA>" -v ON_ERROR_STOP=1 -f scripts/qa-cleanup.sql`
 

@@ -1,0 +1,49 @@
+name: QA cleanup
+
+# Deletes the data the API and E2E tests leave in QA (test spaces with their
+# bookings and payments, test customers), so QA shows only what people load.
+# What counts as test data, and why nothing else is touched: scripts/qa-cleanup.sql.
+# Runs every night and on demand (Actions → QA cleanup → Run workflow).
+# Only QA: the database URL is a secret of the "qa" environment, PROD has none.
+
+on:
+  schedule:
+    - cron: "0 7 * * *" # 07:00 UTC, 04:00 in Argentina
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Delete for real (unchecked = only show what it would delete)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Never two at a time.
+concurrency:
+  group: qa-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete test data in QA
+    runs-on: ubuntu-latest
+    environment: qa
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run scripts/qa-cleanup.sql
+        env:
+          # Supabase "Session pooler" connection string: GitHub runners have no
+          # IPv6, and the direct connection is IPv6 only.
+          DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
+          # The nightly run has no inputs: it applies.
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+        run: |
+          if [[ -z "$DATABASE_URL" ]]; then
+            echo "FAIL: missing secret QA_DATABASE_URL in the qa environment (see docs/DEPLOY.md)."
+            exit 1
+          fi
+          apply=0; [[ "$APPLY" == "true" ]] && apply=1
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v apply="$apply" -f scripts/qa-cleanup.sql

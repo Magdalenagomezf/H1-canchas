@@ -62,6 +62,7 @@ En Settings → Environments, creá dos environments:
 | Secret | `VERCEL_PROJECT_ID` | Project ID del frontend QA |
 | Secret | `E2E_ADMIN_PHONE` | teléfono del admin de los E2E y la integración |
 | Secret | `E2E_ADMIN_PASSWORD` | contraseña del admin de los E2E y la integración |
+| Secret | `QA_DATABASE_URL` | conexión a la base de QA para la limpieza (ver "Limpieza de QA"). Solo en `qa`, nunca en `production` |
 | Variable | `API_URL` | URL del backend QA, sin `/` final |
 | Variable | `FRONTEND_URL` | URL del frontend QA |
 
@@ -112,6 +113,15 @@ Supabase pausa una base gratuita tras una semana sin uso, y queda caída hasta r
 - Si falla, ese entorno está caído: GitHub te manda un mail. Revisá primero si Supabase pausó la base.
 - Cuando la base de un entorno pase a un plan pago, sacalo de la matriz del workflow; cuando no quede ninguno gratis, borrá el workflow.
 - GitHub desactiva los workflows programados si el repo pasa 60 días sin actividad. Se reactiva desde Actions.
+
+## Limpieza de QA
+
+Los tests de integración y E2E corren contra QA y dejan sus datos: canchas "E2E …" con sus reservas y cobros, y clientes de prueba. `.github/workflows/qa-cleanup.yml` los borra todas las noches con `scripts/qa-cleanup.sql`. También se puede correr a mano (Actions → QA cleanup → Run workflow); si destildás la opción, solo muestra qué borraría.
+
+- Borra solo lo que los tests marcan: canchas llamadas "E2E …" con la descripción "Creado por los tests E2E" (y todo lo que cuelga de ellas) y clientes con mail `e2e-…@example.com` sin reservas. Nunca borra cierres de caja, ni el admin de los E2E, ni datos cargados a mano. CI comprueba esto en cada PR contra su base descartable.
+- Deja lo de los últimos 20 minutos, para no borrarle los datos a una corrida de tests que está en curso.
+- Configuración, una sola vez: en Supabase, proyecto de QA → **Connect** → copiá la cadena **Session pooler** (los runners de GitHub no tienen IPv6 y la conexión directa sí lo necesita), reemplazá `[YOUR-PASSWORD]` por la contraseña de la base y guardala como secret `QA_DATABASE_URL` del environment `qa`.
+- A mano desde tu compu (prueba sin borrar; agregá `-v apply=1` para borrar): `psql "<cadena de QA>" -v ON_ERROR_STOP=1 -f scripts/qa-cleanup.sql`
 
 ## Qué no hacer
 

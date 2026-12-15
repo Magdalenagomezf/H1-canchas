@@ -3,12 +3,11 @@ name: QA cleanup
 # Deletes the data the API and E2E tests leave in QA (test spaces with their
 # bookings and payments, test customers), so QA shows only what people load.
 # What counts as test data, and why nothing else is touched: scripts/qa-cleanup.sql.
-# Runs every night and on demand (Actions → QA cleanup → Run workflow).
+# The QA E2E job of deploy.yml runs it after every test run; this workflow is
+# the manual one (Actions → QA cleanup → Run workflow).
 # Only QA: the database URL is a secret of the "qa" environment, PROD has none.
 
 on:
-  schedule:
-    - cron: "0 7 * * *" # 07:00 UTC, 04:00 in Argentina
   workflow_dispatch:
     inputs:
       apply:
@@ -38,8 +37,7 @@ jobs:
           # Supabase "Session pooler" connection string: GitHub runners have no
           # IPv6, and the direct connection is IPv6 only.
           DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
-          # The nightly run has no inputs: it applies.
-          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+          APPLY: ${{ inputs.apply }}
         run: |
           if [[ -z "$DATABASE_URL" ]]; then
             echo "FAIL: missing secret QA_DATABASE_URL in the qa environment (see docs/DEPLOY.md)."

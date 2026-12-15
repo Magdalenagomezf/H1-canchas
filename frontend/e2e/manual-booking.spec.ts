@@ -116,6 +116,7 @@ test('the admin voids a collect made by mistake from the panel', async ({ page }
   const voided = page.getByRole('listitem').filter({ hasText: `Seña de la reserva #${id} · ${customerName}` });
   await expect(voided).toContainText('$1.500 en transferencia');
   await expect(voided).toContainText('Motivo: E2E: se cobró en la reserva equivocada');
+  await expect(voided).toContainText('Anuló: ');
 });
 
 // QA's server can be slow to wake up. Until the panel knows whether today's cash is closed, the

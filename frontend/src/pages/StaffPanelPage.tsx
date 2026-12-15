@@ -158,7 +158,10 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
   // Money collected now belongs to today. Once today's cash is closed only the
   // admin collects, with a reason; the backend enforces it either way.
   const todayISO = toArgISO(new Date());
-  const { data: todayCash } = useQuery({ queryKey: ['cash-close', todayISO], queryFn: () => getCashDay(todayISO) });
+  const { data: todayCash, isPending: checkingCash } = useQuery({
+    queryKey: ['cash-close', todayISO],
+    queryFn: () => getCashDay(todayISO),
+  });
 
   const mutation = useMutation({
     mutationFn: (m: ManualPaymentMethod) =>
@@ -228,22 +231,22 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
         {needsReason && (
           <div className="mt-8">
             <p className={cn(MONO, 'mb-4 normal-case tracking-normal text-concrete')}>
-              La caja de hoy ya está cerrada: este cobro queda como corrección del cierre.
+              La caja de hoy ya está cerrada. El cobro se suma al cierre y queda anotado con tu nombre y el motivo.
             </p>
-            <label htmlFor="collect-reason" className={LABEL}>Motivo de la corrección</label>
+            <label htmlFor="collect-reason" className={LABEL}>Por qué cobrás después del cierre</label>
             <textarea
               id="collect-reason"
               rows={2}
               maxLength={500}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Por ejemplo, pagó después del cierre"
+              placeholder="Por ejemplo, el cliente pagó tarde"
               className={cn(FIELD, 'resize-none')}
             />
           </div>
         )}
 
-        {mutation.error && errorCode !== 'day_closed' && (
+        {mutation.error && errorCode !== 'day_closed' && errorCode !== 'correction_reason_required' && (
           <p role="alert" className={cn(ERROR_TEXT, 'mt-4')}>{mutation.error.message}</p>
         )}
 
@@ -252,7 +255,9 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
           <button
             type="button"
             onClick={() => method && mutation.mutate(method)}
-            disabled={!method || pending.length === 0 || mutation.isPending || blocked || (needsReason && !reason.trim())}
+            disabled={
+              !method || pending.length === 0 || mutation.isPending || checkingCash || blocked || (needsReason && !reason.trim())
+            }
             className={BTN_PRIMARY}
           >
             {mutation.isPending ? 'Cobrando...' : 'Confirmar cobro'}

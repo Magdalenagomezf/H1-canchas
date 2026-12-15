@@ -82,7 +82,7 @@ var (
 	ErrDayAlreadyClosed   = errors.New("ese día ya está cerrado")
 	// A receptionist tried to collect or undo a collect of a closed day.
 	ErrDayClosed                = errors.New("La caja de ese día ya está cerrada. Pedile al admin que haga la corrección.")
-	ErrCorrectionReasonRequired = errors.New("el día está cerrado: escribí el motivo de la corrección")
+	ErrCorrectionReasonRequired = errors.New("La caja de ese día ya está cerrada: escribí el motivo.")
 	ErrCorrectionReasonTooLong  = errors.New("el motivo no puede superar los 500 caracteres")
 
 	// anulación de cobros: solo el admin, siempre con motivo

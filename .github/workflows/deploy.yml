@@ -1,8 +1,8 @@
 name: Deploy
 
 # Pipeline after CI (see docs/DEPLOY.md):
-#   CI green on main → deploy QA → smoke → API integration → E2E against QA
-#   → manual approval (environment "production") → deploy PROD → smoke.
+#   CI green on main → job qa (deploy QA + smoke) → job qa-integration (API
+#   integration against QA) → job qa-e2e (E2E against QA) → manual approval (environment "production") → deploy PROD → smoke.
 # Every job deploys the commit CI verified (workflow_run.head_sha), never
 # "the latest of main". It lives apart from ci.yml because CI cancels
 # in-progress runs on each push, which would cancel a deploy halfway.
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   qa:
-    name: QA (deploy + smoke + E2E)
+    name: QA deploy (+ smoke)
     # Only a green CI from a push to main of this repository (not a pull request).
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
@@ -28,8 +28,9 @@ jobs:
     environment:
       name: qa
       url: ${{ vars.FRONTEND_URL }}
-    # One QA run at a time, so a newer deploy cannot land in the middle of the
-    # E2E of an older one. A newer pending run replaces an older pending one.
+    # One QA deploy at a time; a newer pending one replaces an older pending one.
+    # The lock covers this job only, so the test jobs below check that QA still
+    # runs their commit before and after testing (a newer merge may deploy meanwhile).
     concurrency:
       group: deploy-qa
       cancel-in-progress: false
@@ -48,11 +49,33 @@ jobs:
           api-url: ${{ vars.API_URL }}
           frontend-url: ${{ vars.FRONTEND_URL }}
 
+  # API integration first: if the QA API is broken, fail before spending a browser on it.
+  qa-integration:
+    name: QA API integration
+    needs: qa
+    runs-on: ubuntu-latest
+    environment: qa
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
       - name: Install test dependencies
         working-directory: frontend
         run: npm ci
 
-      # API integration first: if the QA API is broken, fail before spending a browser on it.
+      - name: QA still runs this commit
+        env:
+          SMOKE_ATTEMPTS: "3"
+        run: scripts/smoke.sh "${{ vars.API_URL }}" "${{ github.event.workflow_run.head_sha }}"
+
       - name: API integration against QA
         working-directory: frontend
         env:
@@ -60,6 +83,48 @@ jobs:
           E2E_ADMIN_PHONE: ${{ secrets.E2E_ADMIN_PHONE }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
         run: npm run test:api -- --trace off
+
+      - name: QA still ran this commit during the tests
+        env:
+          SMOKE_ATTEMPTS: "3"
+        run: scripts/smoke.sh "${{ vars.API_URL }}" "${{ github.event.workflow_run.head_sha }}"
+
+      - name: Upload test report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-qa-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
+
+  # E2E only after the API passed, against the same QA deploy.
+  qa-e2e:
+    name: QA E2E
+    needs: qa-integration
+    runs-on: ubuntu-latest
+    environment: qa
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install test dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: QA still runs this commit
+        env:
+          SMOKE_ATTEMPTS: "3"
+        run: scripts/smoke.sh "${{ vars.API_URL }}" "${{ github.event.workflow_run.head_sha }}"
 
       - name: Install Playwright browser
         working-directory: frontend
@@ -79,6 +144,11 @@ jobs:
         # report, and GitHub masks secrets in logs, not in artifacts.
         run: npm run e2e -- --trace off
 
+      - name: QA still ran this commit during the tests
+        env:
+          SMOKE_ATTEMPTS: "3"
+        run: scripts/smoke.sh "${{ vars.API_URL }}" "${{ github.event.workflow_run.head_sha }}"
+
       - name: Upload test report on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -91,7 +161,8 @@ jobs:
 
   production:
     name: PROD (deploy + smoke)
-    needs: qa
+    # The gate: without a green E2E against QA, approval is never even requested.
+    needs: qa-e2e
     runs-on: ubuntu-latest
     # Required reviewers on this environment pause the job until someone approves.
     # PROD secrets live only here.

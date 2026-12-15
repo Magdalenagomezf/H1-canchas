@@ -3,3 +3,4 @@
 tmp/
 vendor/
 h1-canchas
+coverage.out

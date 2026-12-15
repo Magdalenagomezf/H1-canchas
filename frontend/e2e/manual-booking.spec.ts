@@ -64,6 +64,9 @@ test('staff collects a manual booking in cash from the panel', async ({ page }) 
   await row.getByRole('button', { name: 'Cobrar $10.000' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('button', { name: 'Confirmar cobro' })).toBeDisabled();
+  // If someone already closed today's cash (QA is shared), the admin collects as a correction.
+  const todayCash = await (await admin.get(`/admin/cash-close?date=${today}`)).json();
+  if (todayCash.close) await dialog.getByLabel('Motivo de la corrección').fill('E2E: cobro de prueba');
   await dialog.getByRole('button', { name: 'Efectivo' }).click();
   await dialog.getByRole('button', { name: 'Confirmar cobro' }).click();
 
@@ -76,4 +79,41 @@ test('staff collects a manual booking in cash from the panel', async ({ page }) 
     deposit_status: 'paid', deposit_method: 'efectivo',
     balance_status: 'paid', balance_method: 'efectivo',
   });
+});
+
+test('the admin voids a collect made by mistake from the panel', async ({ page }) => {
+  const customerName = `E2E Anular ${uniqueTag()}`;
+  const slots: { id: number; label: string }[] = await (await admin.get(`/spaces/${space.id}/slots?date=${today}`)).json();
+  const slotId = slots.find((s) => s.label === space.slotLabel)!.id;
+  const created = await admin.post('/bookings/manual', {
+    data: { space_id: space.id, slot_id: slotId, booking_date: today, customer_name: customerName, customer_phone: '3515550001' },
+  });
+  expect(created.status()).toBe(201);
+  const id: number = (await created.json()).id;
+  // The reason is ignored on an open day and needed if QA's today is already closed.
+  const collect = await admin.patch(`/bookings/${id}/payment`, {
+    data: { kind: 'deposit', payment_status: 'paid', payment_method: 'transferencia', reason: 'E2E: cobro de prueba' },
+  });
+  expect(collect.status()).toBe(200);
+
+  await loginToPanel(page);
+  await page.goto('/panel');
+  const row = page.getByRole('row').filter({ hasText: customerName });
+  await expect(row).toContainText('Seña paga');
+
+  await row.getByRole('button', { name: 'Anular cobro' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Seña $1.500 · Transferencia' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: 'Anular cobro' })).toBeDisabled();
+  await dialog.getByLabel('Motivo de la anulación').fill('E2E: se cobró en la reserva equivocada');
+  await dialog.getByRole('button', { name: 'Anular cobro' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText('Sin pagar · $10.000');
+  await expect(row.getByRole('button', { name: 'Anular cobro' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Caja', exact: true }).click();
+  const voided = page.getByRole('listitem').filter({ hasText: `Seña de la reserva #${id} · ${customerName}` });
+  await expect(voided).toContainText('$1.500 en transferencia');
+  await expect(voided).toContainText('Motivo: E2E: se cobró en la reserva equivocada');
 });

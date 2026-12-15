@@ -10,3 +10,9 @@ export const closeDay = (date: string, countedCash: number, notes: string): Prom
   apiClient
     .post<CashDay>('/admin/cash-close', { date, counted_cash: countedCash, notes: notes || undefined })
     .then((r) => r.data);
+
+/** Admin correction of a closed day's counted cash; also refreshes the expected amounts. */
+export const recountClose = (date: string, countedCash: number, reason: string): Promise<CashDay> =>
+  apiClient
+    .patch<CashDay>('/admin/cash-close', { date, counted_cash: countedCash, reason })
+    .then((r) => r.data);

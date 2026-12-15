@@ -450,7 +450,7 @@ func (r *bookingRepo) MarkPaidManually(ctx context.Context, tx database.Tx, id i
 // (deposit o balance) de una reserva (por ejemplo, el staff se equivocó
 // al marcarla pagada). Corre dentro de tx para que el service anule el
 // cobro en payments en la misma transacción. Devuelve false si la reserva
-// no existe.
+// no existe o si ese tramo no está pagado (otra anulación ganó).
 func (r *bookingRepo) MarkUnpaidManually(ctx context.Context, tx database.Tx, id int64, kind string) (bool, error) {
 	var query string
 	switch kind {
@@ -461,6 +461,7 @@ func (r *bookingRepo) MarkUnpaidManually(ctx context.Context, tx database.Tx, id
 				deposit_method = NULL,
 				deposit_recorded_by = NULL
 			WHERE id = $1
+			AND deposit_status = 'paid'
 			RETURNING id`
 	case domain.PaymentKindBalance:
 		query = `
@@ -469,6 +470,7 @@ func (r *bookingRepo) MarkUnpaidManually(ctx context.Context, tx database.Tx, id
 				balance_method = NULL,
 				balance_recorded_by = NULL
 			WHERE id = $1
+			AND balance_status = 'paid'
 			RETURNING id`
 	default:
 		return false, fmt.Errorf("bookingRepo.MarkUnpaidManually: invalid kind %q", kind)

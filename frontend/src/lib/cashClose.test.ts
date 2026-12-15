@@ -50,6 +50,7 @@ describe('changedAfterClose', () => {
     closed_by: 1,
     closed_by_name: 'Recepción',
     closed_at: '2026-12-14T23:00:00Z',
+    corrections: [],
   };
   const totals = (cash: number, mp: number): MethodTotal[] => [
     { method: 'efectivo', total: cash, count: 1 },

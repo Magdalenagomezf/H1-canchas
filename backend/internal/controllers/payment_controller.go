@@ -17,8 +17,8 @@ import (
 type paymentServiceI interface {
 	GenerateForBooking(ctx context.Context, bookingID int64, kind string, requesterID int64, requesterRole string) (*mercadopago.PreferenceResponse, error)
 	HandleWebhook(ctx context.Context, xSignature, xRequestID, dataID string) error
-	MarkPaidManually(ctx context.Context, bookingID int64, kind, method string, recordedByID int64) error
-	MarkUnpaidManually(ctx context.Context, bookingID int64, kind string) error
+	MarkPaidManually(ctx context.Context, bookingID int64, kind, method string, actor service.StaffActor) error
+	MarkUnpaidManually(ctx context.Context, bookingID int64, kind string, actor service.StaffActor) error
 }
 
 type PaymentController struct {
@@ -69,6 +69,13 @@ func (h *PaymentController) MarkPayment(c *gin.Context) {
 		return
 	}
 
+	// Who acts comes from the token. The reason is required to void a collect
+	// and, on a closed day, to collect.
+	actor := service.StaffActor{UserID: c.GetInt64("user_id"), Role: c.GetString("role")}
+	if req.Reason != nil {
+		actor.Reason = *req.Reason
+	}
+
 	if req.PaymentStatus == "paid" {
 		// binding:"oneof" can't express "required only when a sibling field
 		// has a given value", so this check is manual.
@@ -76,13 +83,12 @@ func (h *PaymentController) MarkPayment(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": service.ErrInvalidPaymentMethod.Error()})
 			return
 		}
-		recordedBy := c.GetInt64("user_id")
-		if err := h.paymentService.MarkPaidManually(c.Request.Context(), id, req.Kind, *req.PaymentMethod, recordedBy); err != nil {
+		if err := h.paymentService.MarkPaidManually(c.Request.Context(), id, req.Kind, *req.PaymentMethod, actor); err != nil {
 			h.handlePaymentError(c, err)
 			return
 		}
 	} else {
-		if err := h.paymentService.MarkUnpaidManually(c.Request.Context(), id, req.Kind); err != nil {
+		if err := h.paymentService.MarkUnpaidManually(c.Request.Context(), id, req.Kind, actor); err != nil {
 			h.handlePaymentError(c, err)
 			return
 		}
@@ -130,6 +136,24 @@ func (h *PaymentController) Webhook(c *gin.Context) {
 
 func (h *PaymentController) handlePaymentError(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, service.ErrDayClosed):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "day_closed"})
+
+	case errors.Is(err, service.ErrCorrectionReasonRequired):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "correction_reason_required"})
+
+	case errors.Is(err, service.ErrVoidRequiresAdmin):
+		c.JSON(http.StatusForbidden, gin.H{"error": err.Error(), "code": "void_requires_admin"})
+
+	case errors.Is(err, service.ErrVoidReasonRequired):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "void_reason_required"})
+
+	case errors.Is(err, service.ErrNotVoidable):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "not_voidable"})
+
+	case errors.Is(err, service.ErrCorrectionReasonTooLong):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+
 	case errors.Is(err, service.ErrInvalidPaymentKind),
 		errors.Is(err, service.ErrInvalidPaymentMethod),
 		errors.Is(err, service.ErrInvalidPaymentStatus):

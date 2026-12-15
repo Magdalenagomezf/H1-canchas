@@ -495,6 +495,27 @@ func TestBookingRepo_MarkUnpaidManually_ReturnsFalseOnMiss(t *testing.T) {
 	}
 }
 
+// A part that is not paid cannot be voided: a second, concurrent void of the
+// same part finds nothing to flip.
+func TestBookingRepo_MarkUnpaidManually_UnpaidPartReturnsFalse(t *testing.T) {
+	truncateAll(t)
+	repo := repository.NewBookingRepository(testDB)
+
+	userID := seedUser(t)
+	spaceID := seedSpace(t)
+	slotID := seedSlot(t, spaceID)
+	id := createBooking(t, repo, newPendingBooking(spaceID, slotID, userID))
+
+	updated, err := markUnpaid(t, repo, id, domain.PaymentKindDeposit)
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if updated {
+		t.Error("expected false for an unpaid part, got true")
+	}
+}
+
 // --- ExpirePendingBookings ---
 
 func TestBookingRepo_ExpirePendingBookings_ExpiresOnlyPastTTL(t *testing.T) {

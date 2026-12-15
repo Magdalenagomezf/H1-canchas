@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import {
-  apiAs, argDay, cleanupSpace, createSpace, loginAs, loginAsAdmin, registerCustomer, uniquePhone, type TestSpace,
+  apiAs, argDay, cleanupSpace, createSpace, loginAs, loginAsAdmin, registerCustomer, TEST_PASSWORD, uniquePhone,
+  type TestSpace,
 } from './helpers';
 
 // API integration tests: they call the backend directly, without a browser.
@@ -230,4 +231,72 @@ test('the cash close reads a day by method and rejects invalid closes', async ()
     (await customer.post('/admin/cash-close', { data: { date: argDay(0), counted_cash: 0 } })).status(),
   ).toBe(403);
   await customer.dispose();
+});
+
+// Same rule as above: never close or correct a real day, these also run against QA.
+test('the cash close recount is admin only and needs a closed day and a reason', async () => {
+  const neverClosed = '2001-01-01';
+  const noReason = await admin.patch('/admin/cash-close', { data: { date: neverClosed, counted_cash: 0, reason: ' ' } });
+  expect(noReason.status()).toBe(400);
+  expect((await noReason.json()).code).toBe('correction_reason_required');
+  expect(
+    (await admin.patch('/admin/cash-close', { data: { date: neverClosed, counted_cash: 0, reason: 'x' } })).status(),
+  ).toBe(404);
+  expect((await admin.patch('/admin/cash-close', { data: { date: neverClosed, reason: 'x' } })).status()).toBe(400);
+
+  const c = await registerCustomer('API Recount');
+  const customer = await loginAs(c.phone, c.password);
+  expect(
+    (await customer.patch('/admin/cash-close', { data: { date: neverClosed, counted_cash: 0, reason: 'x' } })).status(),
+  ).toBe(403);
+  await customer.dispose();
+});
+
+// Voiding a collect is the admin's call only, always with a reason (a cashier who could void alone
+// could keep cash and leave the close square). The collect lands on today, which may already be
+// closed in QA: the admin then sends a reason, which an open day ignores.
+test('only the admin voids a collect, always with a reason, and the day lists the void', async () => {
+  const slotId = await slotIdOf(admin, space);
+  const created = await admin.post('/bookings/manual', {
+    data: { space_id: space.id, slot_id: slotId, booking_date: tomorrow, customer_name: 'API Void', customer_phone: uniquePhone() },
+  });
+  expect(created.status()).toBe(201);
+  const id: number = (await created.json()).id;
+  const payment = (api: APIRequestContext, data: Record<string, string>) =>
+    api.patch(`/bookings/${id}/payment`, { data: { kind: 'deposit', ...data } });
+
+  const nothingToVoid = await payment(admin, { payment_status: 'unpaid', reason: 'x' });
+  expect(nothingToVoid.status()).toBe(409);
+  expect((await nothingToVoid.json()).code).toBe('not_voidable');
+
+  const collected = await payment(admin, { payment_status: 'paid', payment_method: 'efectivo', reason: 'API: cobro de prueba' });
+  expect(collected.status()).toBe(200);
+
+  const phone = uniquePhone();
+  const staff = await admin.post('/admin/users', {
+    data: { name: 'API Recepción', phone, password: TEST_PASSWORD, role: 'receptionist' },
+  });
+  expect(staff.status()).toBe(201);
+  const receptionist = await loginAs(phone, TEST_PASSWORD);
+
+  const byReceptionist = await payment(receptionist, { payment_status: 'unpaid', reason: 'me equivoqué' });
+  expect(byReceptionist.status()).toBe(403);
+  expect((await byReceptionist.json()).code).toBe('void_requires_admin');
+
+  const noReason = await payment(admin, { payment_status: 'unpaid', reason: '  ' });
+  expect(noReason.status()).toBe(400);
+  expect((await noReason.json()).code).toBe('void_reason_required');
+
+  expect((await payment(admin, { payment_status: 'unpaid', reason: 'API: anulación de prueba' })).status()).toBe(200);
+  expect((await (await admin.get(`/bookings/${id}`)).json()).deposit_status).toBe('unpaid');
+
+  const day = await (await admin.get(`/admin/cash-close?date=${argDay(0)}`)).json();
+  expect(day.voids).toContainEqual(
+    expect.objectContaining({
+      booking_id: id, kind: 'deposit', method: 'efectivo', customer_name: 'API Void', reason: 'API: anulación de prueba',
+    }),
+  );
+
+  await receptionist.dispose();
+  await admin.delete(`/admin/users/${(await staff.json()).id}`);
 });

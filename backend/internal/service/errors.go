@@ -75,11 +75,20 @@ var (
 	ErrMercadoPagoUnavailable          = errors.New("mercado pago no está disponible en este momento")
 
 	// cierre del día
-	ErrInvalidCloseDate     = errors.New("fecha de cierre inválida")
-	ErrCloseDateInFuture    = errors.New("no se puede cerrar un día que todavía no llegó")
-	ErrInvalidCountedCash   = errors.New("el efectivo contado no puede ser negativo")
-	ErrCloseNotesTooLong    = errors.New("la nota no puede superar los 500 caracteres")
-	ErrDayAlreadyClosed     = errors.New("ese día ya está cerrado")
+	ErrInvalidCloseDate   = errors.New("fecha de cierre inválida")
+	ErrCloseDateInFuture  = errors.New("no se puede cerrar un día que todavía no llegó")
+	ErrInvalidCountedCash = errors.New("el efectivo contado no puede ser negativo")
+	ErrCloseNotesTooLong  = errors.New("la nota no puede superar los 500 caracteres")
+	ErrDayAlreadyClosed   = errors.New("ese día ya está cerrado")
+	// A receptionist tried to collect or undo a collect of a closed day.
+	ErrDayClosed                = errors.New("La caja de ese día ya está cerrada. Pedile al admin que haga la corrección.")
+	ErrCorrectionReasonRequired = errors.New("La caja de ese día ya está cerrada: escribí el motivo.")
+	ErrCorrectionReasonTooLong  = errors.New("el motivo no puede superar los 500 caracteres")
+
+	// anulación de cobros: solo el admin, siempre con motivo
+	ErrVoidRequiresAdmin  = errors.New("Solo el admin puede anular un cobro. Pedile que lo anule.")
+	ErrVoidReasonRequired = errors.New("escribí el motivo de la anulación")
+	ErrNotVoidable        = errors.New("ese cobro no se puede anular: no está cobrado o se pagó por Mercado Pago")
 
 	// turnos fijos y bloqueos de mantenimiento
 	ErrInvalidWeekday        = errors.New("día de la semana inválido")

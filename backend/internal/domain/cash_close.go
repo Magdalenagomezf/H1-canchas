@@ -24,3 +24,49 @@ type CashClose struct {
 	ClosedByName        string    `db:"closed_by_name"`
 	ClosedAt            time.Time `db:"closed_at"`
 }
+
+// Kinds of admin correction of a closed day.
+const (
+	CorrectionKindCollect = "collect"
+	CorrectionKindUndo    = "undo"
+	CorrectionKindRecount = "recount"
+)
+
+// CloseAmounts are the amounts of a close, before or after a correction.
+type CloseAmounts struct {
+	ExpectedCash        float64 `json:"expected_cash"`
+	ExpectedTransfer    float64 `json:"expected_transfer"`
+	ExpectedPosnet      float64 `json:"expected_posnet"`
+	ExpectedMercadoPago float64 `json:"expected_mercado_pago"`
+	CountedCash         float64 `json:"counted_cash"`
+}
+
+// CashCloseCorrection is one admin change to a closed day: what changed,
+// who, when and why.
+type CashCloseCorrection struct {
+	ID              int64
+	CloseID         int64
+	Kind            string
+	BookingID       *int64
+	Detail          string
+	Reason          string
+	Before          CloseAmounts
+	After           CloseAmounts
+	CorrectedBy     int64
+	CorrectedByName string
+	CorrectedAt     time.Time
+}
+
+// CashVoid is a manual collect an admin voided: it no longer counts in the
+// cash of the day it had been paid on, and it shows who voided it and why.
+type CashVoid struct {
+	BookingID    int64
+	Kind         string
+	Method       string
+	Amount       float64
+	CustomerName string
+	Reason       string
+	VoidedBy     int64
+	VoidedByName string
+	VoidedAt     time.Time
+}

@@ -17,7 +17,7 @@ type paymentTestRepo interface {
 	GetByID(ctx context.Context, id int64) (*domain.Payment, error)
 	GetLatestByBookingID(ctx context.Context, bookingID int64, kind string) (*domain.Payment, error)
 	UpdateStatus(ctx context.Context, tx database.Tx, id int64, status string, rawDetail *string, externalPaymentID *string) (bool, error)
-	CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string) (int64, error)
+	CancelManualApproved(ctx context.Context, tx database.Tx, bookingID int64, kind string, by int64, reason string) (int64, error)
 }
 
 // beginTx opens a real transaction against testDB.
@@ -378,7 +378,7 @@ func TestPaymentRepo_CancelManualApproved(t *testing.T) {
 	updateStatus(t, repo, mpID, domain.PaymentTxStatusApproved)
 
 	tx := beginTx(t)
-	n, err := repo.CancelManualApproved(context.Background(), tx, bookingID, domain.PaymentKindDeposit)
+	n, err := repo.CancelManualApproved(context.Background(), tx, bookingID, domain.PaymentKindDeposit, staffID, "cobrado por error")
 	if err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("CancelManualApproved: %v", err)
@@ -404,6 +404,26 @@ func TestPaymentRepo_CancelManualApproved(t *testing.T) {
 			t.Errorf("payment %d: got status %q, want %q", id, got.Status, want)
 		}
 	}
+
+	// The void records who and why; the untouched rows stay without it.
+	var voided struct {
+		By     *int64  `db:"cancelled_by"`
+		Reason *string `db:"cancel_reason"`
+		AtSet  bool    `db:"at_set"`
+	}
+	q := `SELECT cancelled_by, cancel_reason, cancelled_at IS NOT NULL AS at_set FROM payments WHERE id = $1`
+	if err := testDB.Get(&voided, q, depositID); err != nil {
+		t.Fatalf("reading the void: %v", err)
+	}
+	if voided.By == nil || *voided.By != staffID || voided.Reason == nil || *voided.Reason != "cobrado por error" || !voided.AtSet {
+		t.Errorf("void not recorded: %+v", voided)
+	}
+	if err := testDB.Get(&voided, q, balanceID); err != nil {
+		t.Fatalf("reading the balance row: %v", err)
+	}
+	if voided.By != nil || voided.Reason != nil || voided.AtSet {
+		t.Errorf("an untouched row got void data: %+v", voided)
+	}
 }
 
 func TestPaymentRepo_CancelManualApproved_NoneReturnsZero(t *testing.T) {
@@ -413,7 +433,7 @@ func TestPaymentRepo_CancelManualApproved_NoneReturnsZero(t *testing.T) {
 	bookingID := seedBookingForPayment(t)
 
 	tx := beginTx(t)
-	n, err := repo.CancelManualApproved(context.Background(), tx, bookingID, domain.PaymentKindBalance)
+	n, err := repo.CancelManualApproved(context.Background(), tx, bookingID, domain.PaymentKindBalance, seedUser(t), "x")
 	_ = tx.Rollback()
 
 	if err != nil {

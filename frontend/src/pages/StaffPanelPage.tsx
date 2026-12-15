@@ -514,7 +514,7 @@ function CashClosePanel({ date }: { date: string }) {
                 </p>
                 <p className="text-paper/85">Motivo: {v.reason}</p>
                 <p className={cn(MONO, 'mt-1 text-concrete')}>
-                  {v.voided_by_name} · {formatDateTime(v.voided_at)}
+                  Anuló: {v.voided_by_name} · {formatDateTime(v.voided_at)}
                 </p>
               </li>
             ))}

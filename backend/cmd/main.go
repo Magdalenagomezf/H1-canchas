@@ -9,6 +9,7 @@ import (
 	"H1-canchas/internal/controllers"
 	"H1-canchas/internal/domain"
 	"H1-canchas/internal/middleware"
+	"H1-canchas/internal/ratelimit"
 	"H1-canchas/internal/repository"
 	"H1-canchas/internal/service"
 	"H1-canchas/pkg/buildinfo"
@@ -87,6 +88,9 @@ func main() {
 		googleVerifier = googleVerifierAdapter{verifier: google.NewVerifier(cfg.GoogleClientID)}
 	}
 	userService := service.NewUserService(userRepo, cfg.JWTSecret, googleVerifier)
+	// 5 login attempts per phone every 15 minutes; a successful login starts
+	// the count over.
+	userService.SetLoginLimiter(ratelimit.New(5, 15*time.Minute))
 	authCtrl := controllers.NewAuthController(userService)
 
 	spaceRepo := repository.NewSpaceRepository(db)
@@ -145,7 +149,12 @@ func main() {
 		c.Next()
 	})
 
-	auth := r.Group("/auth")
+	// Requests per client IP to /auth/*, a loose cap against floods. The IP
+	// can be faked (see RateLimitByIP), so the barrier against guessing
+	// passwords is the per-phone login limit set on userService. High enough
+	// for the CI's API and E2E suites, which send ~65 auth requests from one
+	// IP in under a minute.
+	auth := r.Group("/auth", middleware.RateLimitByIP(ratelimit.New(300, time.Minute)))
 	{
 		auth.POST("/register", authCtrl.Register)
 		auth.POST("/login", authCtrl.Login)

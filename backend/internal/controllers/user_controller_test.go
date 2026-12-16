@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"H1-canchas/internal/domain"
 	"H1-canchas/internal/service"
@@ -230,6 +231,29 @@ func TestAuthController_Login_InvalidCredentials(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewReader(body)))
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("got %d, want 401", w.Code)
+	}
+}
+
+func TestAuthController_Login_TooManyAttempts(t *testing.T) {
+	svc := &mockUserService{
+		loginFn: func(_ context.Context, _, _ string) (*domain.User, string, error) {
+			return nil, "", &service.TooManyAttemptsError{RetryAfter: 14 * time.Minute}
+		},
+	}
+	r := newAuthRouter(svc)
+	body, _ := json.Marshal(map[string]string{"phone": "123", "password": "secret1"})
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewReader(body)))
+	if w.Code != http.StatusTooManyRequests {
+		t.Fatalf("got %d, want 429", w.Code)
+	}
+	if got := w.Header().Get("Retry-After"); got != "840" {
+		t.Errorf("Retry-After = %q, want 840", got)
+	}
+	var resp map[string]string
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	if resp["code"] != "too_many_attempts" || resp["error"] != "Demasiados intentos. Probá de nuevo en 14 minutos." {
+		t.Errorf("body = %v", resp)
 	}
 }
 

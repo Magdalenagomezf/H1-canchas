@@ -8,6 +8,9 @@ var (
 	ErrPhoneAlreadyExists = errors.New("el teléfono ya está registrado")
 	ErrInvalidCredentials = errors.New("credenciales incorrectas")
 	ErrUserInactive       = errors.New("usuario inactivo")
+	// Login of one phone over its attempt limit; returned wrapped in a
+	// TooManyAttemptsError, which says how long to wait.
+	ErrTooManyAttempts = errors.New("demasiados intentos")
 
 	// validaciones de usuario
 	ErrNameRequired     = errors.New("el nombre es obligatorio")

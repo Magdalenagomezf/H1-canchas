@@ -58,6 +58,12 @@ cd frontend && npm run build
 # Frontend unit tests (Vitest; pure logic in src/lib, tests next to the code as *.test.ts)
 cd frontend && npm test
 
+# Frontend unit tests with coverage of src/lib (fails under 90%; report in frontend/coverage)
+cd frontend && npm run test:coverage
+
+# Backend coverage (CI fails when the total drops under the MIN_COVERAGE floor in ci.yml)
+cd backend && go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out
+
 # API integration tests (Playwright without a browser, frontend/e2e/api.spec.ts): status codes,
 # role checks and the JSON contract. Same variables as the E2E, without E2E_BASE_URL.
 cd frontend && E2E_API_URL=http://localhost:8080 E2E_ADMIN_PHONE=<admin phone> E2E_ADMIN_PASSWORD=<admin password> npm run test:api
@@ -67,7 +73,7 @@ cd frontend && E2E_API_URL=http://localhost:8080 E2E_ADMIN_PHONE=<admin phone> E
 cd frontend && E2E_BASE_URL=http://localhost:5173 E2E_API_URL=http://localhost:8080 \n  E2E_ADMIN_PHONE=<admin phone> E2E_ADMIN_PASSWORD=<admin password> npm run e2e
 ```
 
-CI (`.github/workflows/ci.yml`) runs on every PR and push to `main`: backend `go vet`, `go build` and `go test -race` against a Postgres 16 service (with `REQUIRE_DB=1`, so the repository integration tests fail instead of skipping when the database is missing), a smoke test (`scripts/smoke.sh`) against a fresh build that must report the PR's commit, frontend `npm run lint`, `npm test` and `npm run build`, and, against a throwaway stack, the API integration tests followed by the Playwright E2E tests (Postgres + backend + `vite preview`, seeded with `frontend/e2e/ci-seed.sql`). The E2E answer the Mercado Pago preference call themselves, because CI has no MP credentials. Run the same checks locally before pushing.
+CI (`.github/workflows/ci.yml`) runs on every PR and push to `main`: backend `go vet`, `go build` and `go test -race` against a Postgres 16 service (with `REQUIRE_DB=1`, so the repository integration tests fail instead of skipping when the database is missing), a smoke test (`scripts/smoke.sh`) against a fresh build that must report the PR's commit, frontend `npm run lint`, `npm run test:coverage` and `npm run build`, a coverage summary per side in the run's summary page (coverage is a floor against drops, not a target: backend total at least `MIN_COVERAGE`, frontend `src/lib` at least 90%), and, against a throwaway stack, the API integration tests followed by the Playwright E2E tests (Postgres + backend + `vite preview`, seeded with `frontend/e2e/ci-seed.sql`). The E2E answer the Mercado Pago preference call themselves, because CI has no MP credentials. Run the same checks locally before pushing.
 
 Deploys go only through `.github/workflows/deploy.yml`, triggered when CI passes on `main`, one job per stage, each waiting for the previous one: `qa` (deploy to QA → smoke) → `qa-integration` (API integration against QA) → `qa-e2e` (E2E against QA, then deletes the test data) → manual approval (GitHub environment `production`) → deploy to PROD → smoke. Each run deploys the commit CI verified (Render deploy hook with `ref=<sha>`, Vercel CLI from a checkout of that commit); provider auto-deploys are off. Setup, migrations, promotion and rollback: `docs/DEPLOY.md`. The test data cleanup is `scripts/qa-cleanup.sql` (only rows the tests mark; CI's E2E job checks it removes them and nothing else), also runnable by hand with `.github/workflows/qa-cleanup.yml`. A new kind of test data must carry the same marks, or the script must learn it.
 

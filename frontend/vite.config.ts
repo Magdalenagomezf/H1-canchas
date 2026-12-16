@@ -14,5 +14,14 @@ export default defineConfig({
   test: {
     // Unit tests live next to the code; e2e/ belongs to Playwright.
     include: ['src/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      // Unit tests cover the pure logic in src/lib; pages and components are covered by E2E.
+      include: ['src/lib/**/*.ts'],
+      exclude: ['src/lib/**/*.test.ts'],
+      reporter: ['text', 'json-summary'],
+      // Floor, not a target: it only stops coverage from dropping.
+      thresholds: { lines: 90, branches: 90, functions: 90, statements: 90 },
+    },
   },
 });

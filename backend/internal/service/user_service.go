@@ -3,6 +3,7 @@ package service
 
 import (
 	"H1-canchas/internal/domain"
+	"H1-canchas/internal/ratelimit"
 	"context"
 	"errors"
 	"fmt"
@@ -34,6 +35,8 @@ type UserService struct {
 	repo      UserRepo
 	jwtSecret string
 	google    GoogleTokenVerifier // nil when GOOGLE_CLIENT_ID is not configured
+	// Attempts per phone in Login; nil means no limit. See SetLoginLimiter.
+	loginLimiter *ratelimit.Limiter
 }
 
 // NewUserService builds the service. google may be nil: LoginWithGoogle then
@@ -292,6 +295,12 @@ func (s *UserService) Login(ctx context.Context, rawPhone, password string) (*do
 		return nil, "", ErrInvalidCredentials
 	}
 
+	// Before touching the account, so a blocked phone answers the same
+	// whether it exists or not.
+	if err := s.allowLoginAttempt(normalizedPhone); err != nil {
+		return nil, "", err
+	}
+
 	user, err := s.repo.FindByPhone(ctx, normalizedPhone)
 	if err != nil {
 		return nil, "", fmt.Errorf("Login: %w", err)
@@ -321,5 +330,6 @@ func (s *UserService) Login(ctx context.Context, rawPhone, password string) (*do
 		return nil, "", fmt.Errorf("Login: generando token: %w", err)
 	}
 
+	s.resetLoginAttempts(normalizedPhone)
 	return user, token, nil
 }

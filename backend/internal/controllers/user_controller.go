@@ -9,6 +9,7 @@ import (
 
 	"H1-canchas/internal/domain"
 	"H1-canchas/internal/dto"
+	"H1-canchas/internal/middleware"
 	"H1-canchas/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -202,6 +203,11 @@ func (h *AuthController) Login(c *gin.Context) {
 
 	user, token, err := h.userService.Login(c.Request.Context(), req.Phone, req.Password)
 	if err != nil {
+		var tooMany *service.TooManyAttemptsError
+		if errors.As(err, &tooMany) {
+			middleware.TooManyAttempts(c, tooMany.RetryAfter)
+			return
+		}
 		if errors.Is(err, service.ErrInvalidCredentials) ||
 			errors.Is(err, service.ErrUserInactive) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})

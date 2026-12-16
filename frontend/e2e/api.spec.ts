@@ -93,6 +93,20 @@ test('login with a wrong password answers 401', async () => {
   await anon.dispose();
 });
 
+test('after 5 login attempts a phone answers 429, even with the right password', async () => {
+  const c = await registerCustomer('API Login Limit');
+  const anon = await apiAs();
+  for (let i = 0; i < 5; i++) {
+    const res = await anon.post('/auth/login', { data: { phone: c.phone, password: 'wrong-password' } });
+    expect(res.status()).toBe(401);
+  }
+  const blocked = await anon.post('/auth/login', { data: { phone: c.phone, password: c.password } });
+  expect(blocked.status()).toBe(429);
+  expect(Number(blocked.headers()['retry-after'])).toBeGreaterThan(0);
+  expect((await blocked.json()).code).toBe('too_many_attempts');
+  await anon.dispose();
+});
+
 test('a password reset request answers the same whether the email has an account or not', async () => {
   const c = await registerCustomer('API Reset');
   const anon = await apiAs();

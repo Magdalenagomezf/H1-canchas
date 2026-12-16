@@ -159,6 +159,34 @@ jobs:
             frontend/test-results
           retention-days: 7
 
+      # Like an afterAll: delete what the integration and E2E tests left in QA,
+      # whether they passed or failed (the report above keeps the evidence).
+      # The API cannot do it (payments are never deletable through it, on
+      # purpose), so the pipeline runs scripts/qa-cleanup.sql on the database.
+      - name: Delete the test data in QA
+        if: ${{ !cancelled() }}
+        # A failed cleanup only leaves test data until the next run: it must
+        # never block the production approval.
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.QA_DATABASE_URL }}
+          API_URL: ${{ vars.API_URL }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          SMOKE_ATTEMPTS: "3"
+        run: |
+          if [[ -z "$DATABASE_URL" ]]; then
+            echo "::warning::Test data left in QA: missing secret QA_DATABASE_URL (see docs/DEPLOY.md)"
+            exit 0
+          fi
+          # A newer merge already deployed to QA: its tests may be running now,
+          # so leave their data alone; that run cleans up when it finishes.
+          if ! scripts/smoke.sh "$API_URL" "$SHA"; then
+            echo "::notice::QA runs a newer commit: its run will clean up"
+            exit 0
+          fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v apply=1 -v min_age_minutes=0 -f scripts/qa-cleanup.sql \
+            || { echo "::warning::QA cleanup failed: nothing was deleted, the next run will clean up"; exit 1; }
+
   production:
     name: PROD (deploy + smoke)
     # The gate: without a green E2E against QA, approval is never even requested.

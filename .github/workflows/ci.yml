@@ -150,6 +150,34 @@ jobs:
       - name: Run E2E tests
         working-directory: frontend
         run: npm run e2e
+      # The tests just filled this throwaway database with their data, the same
+      # way they fill QA: check that scripts/qa-cleanup.sql removes it all and
+      # nothing else (a look-alike space and the E2E admin must survive).
+      - name: QA cleanup script removes only test data
+        env:
+          PGPASSWORD: postgres
+        run: |
+          db() { psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -qtA "$@"; }
+          db -c "INSERT INTO spaces (name, type, description, price_per_slot)
+                 VALUES ('E2E lookalike', 'cancha_padel', 'Cargada a mano', 1)"
+          count_test_data() {
+            db -c "SELECT (SELECT count(*) FROM spaces WHERE description = 'Creado por los tests E2E')
+                        + (SELECT count(*) FROM users WHERE role = 'customer' AND email LIKE 'e2e-%@example.com')"
+          }
+          before="$(count_test_data)"
+          echo "test rows before: $before"
+          [[ "$before" -gt 0 ]] || { echo "FAIL: the tests left no data to clean"; exit 1; }
+
+          db -v min_age_minutes=0 -f scripts/qa-cleanup.sql
+          [[ "$(count_test_data)" == "$before" ]] || { echo "FAIL: the dry run deleted rows"; exit 1; }
+
+          db -v min_age_minutes=0 -v apply=1 -f scripts/qa-cleanup.sql
+          [[ "$(count_test_data)" == "0" ]] || { echo "FAIL: test data left after the cleanup"; exit 1; }
+          [[ "$(db -c "SELECT count(*) FROM spaces WHERE name = 'E2E lookalike'")" == "1" ]] \
+            || { echo "FAIL: the cleanup deleted a space that is not test data"; exit 1; }
+          [[ "$(db -c "SELECT count(*) FROM users WHERE phone = '$E2E_ADMIN_PHONE'")" == "1" ]] \
+            || { echo "FAIL: the cleanup deleted the E2E admin"; exit 1; }
+          echo "ok: test data removed, everything else kept"
       - name: Upload report and logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -174,6 +174,6 @@ func (h *PaymentController) handlePaymentError(c *gin.Context, err error) {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		respondInternalError(c, err)
 	}
 }

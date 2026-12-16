@@ -95,6 +95,6 @@ func (h *CashCloseController) handleError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		respondInternalError(c, err)
 	}
 }

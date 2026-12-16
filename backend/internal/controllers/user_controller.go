@@ -207,7 +207,7 @@ func (h *AuthController) Login(c *gin.Context) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		respondInternalError(c, err)
 		return
 	}
 

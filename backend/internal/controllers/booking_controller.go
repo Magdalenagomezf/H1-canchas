@@ -258,6 +258,6 @@ func (h *BookingController) handleBookingError(c *gin.Context, err error) {
 		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		respondInternalError(c, err)
 	}
 }

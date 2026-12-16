@@ -84,7 +84,7 @@ Los secrets de PROD viven solo en `production`: ningún otro job puede leerlos.
 ## Pasar un cambio a PROD
 
 1. Mergeá el PR a `main`.
-2. Esperá a que el workflow **Deploy** termine el job de QA (deploy, smoke, integración y E2E). Si querés, probalo a mano en QA.
+2. Esperá a que el workflow **Deploy** termine sus tres jobs de QA, en orden: **QA deploy** (deploy y smoke), **QA API integration** y **QA E2E**. Si uno falla, los siguientes no corren y no se pide aprobación; podés reintentar solo ese job ("Re-run failed jobs"). Si falla con "commit" distinto, es que un merge más nuevo desplegó en QA en el medio: aprobá la corrida más nueva, no esa. Si querés, probalo a mano en QA.
 3. En Actions → la corrida → **Review deployments** → marcá `production` → **Approve and deploy**.
 4. El job de PROD despliega y corre el smoke. Verde = publicado.
 

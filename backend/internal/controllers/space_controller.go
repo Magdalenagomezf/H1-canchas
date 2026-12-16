@@ -54,7 +54,7 @@ func (h *SpaceController) Create(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		respondInternalError(c, err)
 		return
 	}
 
@@ -69,7 +69,7 @@ func (h *SpaceController) Create(c *gin.Context) {
 func (h *SpaceController) GetAll(c *gin.Context) {
 	spaces, err := h.spaceService.GetAll(c.Request.Context())
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		respondInternalError(c, err)
 		return
 	}
 
@@ -102,7 +102,7 @@ func (h *SpaceController) GetByID(c *gin.Context) {
 			return
 		}
 
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		respondInternalError(c, err)
 		return
 	}
 
@@ -129,7 +129,7 @@ func (h *SpaceController) GetSlots(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "espacio no encontrado"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		respondInternalError(c, err)
 		return
 	}
 
@@ -163,7 +163,7 @@ func (h *SpaceController) CreateSlot(c *gin.Context) {
 		case errors.Is(err, service.ErrNotFound):
 			c.JSON(http.StatusNotFound, gin.H{"error": "espacio no encontrado"})
 		default:
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+			respondInternalError(c, err)
 		}
 		return
 	}
@@ -195,7 +195,7 @@ func (h *SpaceController) Update(c *gin.Context) {
 		case errors.Is(err, service.ErrNotFound):
 			c.JSON(http.StatusNotFound, gin.H{"error": "espacio no encontrado"})
 		default:
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+			respondInternalError(c, err)
 		}
 		return
 	}
@@ -222,7 +222,7 @@ func (h *SpaceController) Deactivate(c *gin.Context) {
 			return
 		}
 
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		respondInternalError(c, err)
 		return
 	}
 
@@ -246,7 +246,7 @@ func (h *SpaceController) HardDelete(c *gin.Context) {
 		case errors.Is(err, service.ErrSpaceHasBookings):
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		default:
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+			respondInternalError(c, err)
 		}
 		return
 	}

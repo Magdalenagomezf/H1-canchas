@@ -139,8 +139,8 @@ D6 decidido (2026-11-09): las dos cosas, lo legal y lo técnico. Checklist armad
 
 **Conveniente:**
 - [ ] **Sesiones de staff dado de baja:** hoy un token sigue valiendo hasta 24 h aunque se desactive el usuario. Para el staff conviene que el backend chequee en cada pedido que el usuario siga activo.
-- [x] **Headers de seguridad** (HSTS, `X-Content-Type-Options`, `X-Frame-Options` o CSP), en Vercel y en el backend (2026-12-16). El backend manda la política más estricta (solo responde JSON). En Vercel (`frontend/vercel.json`) quedan activos todos menos la CSP, que va en modo "solo reportar": el navegador avisa en la consola lo que bloquearía, sin bloquear.
-- [ ] **Activar la CSP del frontend:** navegar QA con la consola abierta (inicio, login con Google, reservar hasta el link de Mercado Pago, panel); si no aparece ningún aviso "Content-Security-Policy", renombrar `Content-Security-Policy-Report-Only` a `Content-Security-Policy` en `frontend/vercel.json`. Si cambia la dirección de la API (dominio propio, otro servidor), agregarla en `connect-src` antes, o la app deja de poder hablar con el backend.
+- [x] **Headers de seguridad** (HSTS, `X-Content-Type-Options`, `X-Frame-Options` o CSP), en Vercel y en el backend (2026-12-16). El backend manda la política más estricta (solo responde JSON). En Vercel (`frontend/vercel.json`) la CSP arrancó en modo "solo reportar" (el navegador avisa en la consola lo que bloquearía, sin bloquear) y después se activó (ver abajo).
+- [x] **Activar la CSP del frontend** (2026-12-16): en QA no hubo ningún aviso en inicio, login con el botón de Google, lista de canchas y detalle de una cancha (el panel no se revisó con sesión iniciada). Si cambia la dirección de la API (dominio propio, otro servidor), agregarla en `connect-src` antes, o la app deja de poder hablar con el backend.
 - [ ] **Escaneo de seguridad automático** contra **QA**, nunca contra PROD: por ejemplo, el baseline scan de OWASP ZAP, que es gratuito y busca problemas comunes.
 - [ ] Revisar que los errores no muestren información interna y que los logs no guarden datos sensibles (contraseñas, tokens).
 

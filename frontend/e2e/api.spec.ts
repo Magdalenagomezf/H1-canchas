@@ -85,6 +85,19 @@ test('protected routes reject a missing token, an invalid token and the wrong ro
   await customer.dispose();
 });
 
+test('every answer carries the security headers, errors included', async () => {
+  const anon = await apiAs();
+  for (const res of [await anon.get('/health'), await anon.get('/bookings')]) {
+    const headers = res.headers();
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['content-security-policy']).toBe("default-src 'none'; frame-ancestors 'none'");
+    expect(headers['strict-transport-security']).toContain('max-age=');
+    expect(headers['referrer-policy']).toBe('no-referrer');
+  }
+  await anon.dispose();
+});
+
 test('login with a wrong password answers 401', async () => {
   const c = await registerCustomer('API Login');
   const anon = await apiAs();

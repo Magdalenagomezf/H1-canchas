@@ -20,14 +20,15 @@ describe('newPasswordError', () => {
     expect(newPasswordError('secreta1', 'secreta1')).toBeNull();
   });
 
-  it('asks for at least 6 characters', () => {
-    expect(newPasswordError('12345', '12345')).toBe('La contraseña debe tener al menos 6 caracteres');
+  it('asks for at least 8 characters', () => {
+    expect(newPasswordError('1234567', '1234567')).toBe('La contraseña debe tener al menos 8 caracteres');
+    expect(newPasswordError('12345678', '12345678')).toBeNull();
   });
 
   it('counts the minimum in bytes, like the backend', () => {
-    // 3 x "ñ" are 6 bytes: the backend accepts them, so the form must too.
-    expect(newPasswordError('ñññ', 'ñññ')).toBeNull();
-    expect(newPasswordError('ññ', 'ññ')).toBe('La contraseña debe tener al menos 6 caracteres');
+    // 4 x "ñ" are 8 bytes: the backend accepts them, so the form must too.
+    expect(newPasswordError('ññññ', 'ññññ')).toBeNull();
+    expect(newPasswordError('ñññ', 'ñññ')).toBe('La contraseña debe tener al menos 8 caracteres');
   });
 
   it('rejects more than 72 bytes, like the backend', () => {

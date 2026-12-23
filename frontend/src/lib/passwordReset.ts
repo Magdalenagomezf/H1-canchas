@@ -9,10 +9,10 @@ export function readResetToken(hash: string): string | null {
 }
 
 // Same rule as the backend (validateNewPassword), which counts UTF-8 bytes
-// like Go's len(): at least 6 and at most 72, the bcrypt limit. "ñ" or an
+// like Go's len(): at least 8 and at most 72, the bcrypt limit. "ñ" or an
 // accented letter is 2 bytes, so the messages avoid promising a character count
 // for the maximum.
-const MIN_BYTES = 6;
+const MIN_BYTES = 8;
 const MAX_BYTES = 72;
 
 /** Returns the message to show for the new password, or null when it is valid. */

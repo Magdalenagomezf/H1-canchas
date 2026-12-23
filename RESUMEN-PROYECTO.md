@@ -233,7 +233,7 @@ Si dos requests llegan al mismo tiempo, el primero inserta y el segundo falla en
 - Funciona también para cuentas creadas solo con Google: con esto pasan a tener contraseña (para entrar con teléfono igual necesitan cargar el teléfono).
 - **Limitación aceptada**: las sesiones abiertas (JWT) siguen valiendo hasta que vencen (24 h).
 - Pendiente para E8: el límite de 2 minutos no es atómico ante dos pedidos simultáneos, y si falla el envío del mail el límite corre igual.
-- Contraseña: mínimo 6 caracteres y **máximo 72 bytes** (límite de bcrypt; antes un valor más largo daba 500 en el registro). La misma regla vale para registro, staff y restablecer.
+- Contraseña: mínimo 8 caracteres (6 hasta el 2026-12-23; las cuentas anteriores siguen entrando con la suya) y **máximo 72 bytes** (límite de bcrypt; antes un valor más largo daba 500 en el registro). La misma regla vale para registro, staff y restablecer.
 
 ### Épica "Mail y cuentas" (cerrada el 2026-11-09)
 - **Sin mail en reservas manuales** (era la Fase 2; se descartó el 2026-10-02). En una reserva manual el cliente ya arregló todo con el recepcionista, casi siempre por WhatsApp o teléfono, así que un mail de confirmación no le suma nada. Pedirle el email haría más lenta la carga y agregaría errores de tipeo. Si en el futuro hace falta (por ejemplo, para los recordatorios de "Avisos al cliente"), se agrega una columna `customer_email` en `bookings` que acepte `NULL`, sin tocar los datos existentes.

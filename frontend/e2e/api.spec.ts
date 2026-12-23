@@ -324,6 +324,12 @@ test('only the admin voids a collect, always with a reason, and the day lists th
     }),
   );
 
+  // Once cancelled, the booking cannot be collected any more.
+  expect((await admin.patch(`/bookings/${id}/cancel`)).status()).toBe(200);
+  const afterCancel = await payment(admin, { payment_status: 'paid', payment_method: 'efectivo', reason: 'API: cobro de prueba' });
+  expect(afterCancel.status()).toBe(409);
+  expect((await afterCancel.json()).code).toBe('not_collectible');
+
   await receptionist.dispose();
   await admin.delete(`/admin/users/${(await staff.json()).id}`);
 });

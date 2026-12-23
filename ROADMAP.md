@@ -85,7 +85,7 @@ Diseño decidido (2026-11-09, D4):
 
 Tareas:
 - [x] "Cobrar" el saldo desde el panel (2026-12-06). Botón "Cobrar $X" en cada fila de la lista del día, con efectivo, transferencia o posnet; la fila muestra "Pagada", "Seña paga · falta $X" o "Sin pagar · $X". En reservas manuales y turnos fijos cobra seña + saldo juntos (se crean sin nada pago); no aparece en bloqueos ni en reservas pendientes. La transferencia la confirma el recepcionista mirando la cuenta; el control está en el cierre de caja (E7). El link de Mercado Pago para el saldo queda para después (necesita refrescar la fila cuando llega el aviso de MP).
-- [ ] **Hueco del backend (2026-12-06):** `PATCH /bookings/:id/payment` no revisa el estado de la reserva: deja marcar como pagada una cancelada, vencida o un bloqueo de mantenimiento. El panel no lo ofrece, pero conviene rechazarlo también en el backend.
+- [x] **Cobrar solo reservas confirmadas (2026-12-23):** el backend rechaza el cobro manual de una reserva cancelada, vencida o sin confirmar, y de un bloqueo de mantenimiento, con un mensaje que dice el motivo. Vale también si la cancelan justo mientras se está cobrando. Anular un cobro de una reserva ya cancelada sigue siendo posible, y los pagos de Mercado Pago no cambian.
 - [ ] Catálogo de productos.
 - [ ] Consumos en una reserva y venta de mostrador.
 - [ ] Cobro conjunto (saldo + consumos), con un solo link de Mercado Pago por el total.

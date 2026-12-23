@@ -167,7 +167,7 @@ En `recurring` y `block`, las fechas que ya estaban ocupadas **se saltean** y se
 | Método | Ruta | Quién | Descripción |
 |---|---|---|---|
 | POST | `/bookings/:id/payments` | Owner / Staff | Genera el link de Mercado Pago (Checkout Pro) para la seña o el saldo |
-| PATCH | `/bookings/:id/payment` | Receptionist / Admin | Marca manualmente un tramo como pagado (efectivo / transferencia / posnet) |
+| PATCH | `/bookings/:id/payment` | Receptionist / Admin | Marca manualmente un tramo como pagado (efectivo / transferencia / posnet). Solo reservas `confirmed` que no sean bloqueos de mantenimiento; si no, 409 con `code: "not_collectible"` |
 | POST | `/payments/webhook` | Público (Mercado Pago) | Notificación de pago. Reconsulta el pago a la API de MP; un `x-signature` inválido solo loguea un WARN |
 
 ### Sistema

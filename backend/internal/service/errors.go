@@ -88,6 +88,12 @@ var (
 	ErrCorrectionReasonRequired = errors.New("La caja de ese día ya está cerrada: escribí el motivo.")
 	ErrCorrectionReasonTooLong  = errors.New("el motivo no puede superar los 500 caracteres")
 
+	// cobro manual: solo de una reserva confirmada que alguien tiene que pagar
+	ErrCollectCancelled    = errors.New("Esta reserva está cancelada, no se puede cobrar.")
+	ErrCollectExpired      = errors.New("Esta reserva está vencida, no se puede cobrar.")
+	ErrCollectNotConfirmed = errors.New("Esta reserva no está confirmada, no se puede cobrar.")
+	ErrCollectMaintenance  = errors.New("Es un bloqueo por mantenimiento, no se puede cobrar.")
+
 	// anulación de cobros: solo el admin, siempre con motivo
 	ErrVoidRequiresAdmin  = errors.New("Solo el admin puede anular un cobro. Pedile que lo anule.")
 	ErrVoidReasonRequired = errors.New("escribí el motivo de la anulación")

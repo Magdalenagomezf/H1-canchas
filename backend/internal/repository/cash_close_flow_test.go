@@ -45,11 +45,11 @@ func newCloseFlow(t *testing.T) closeFlow {
 	}
 }
 
-// seedPayableBooking creates a booking with a 150 deposit and an 850 balance, both unpaid.
+// seedPayableBooking creates a confirmed booking with a 150 deposit and an 850 balance, both unpaid.
 func seedPayableBooking(t *testing.T) int64 {
 	t.Helper()
 	id := seedBookingForPayment(t)
-	if _, err := testDB.Exec(`UPDATE bookings SET deposit_amount = 150, balance_amount = 850 WHERE id = $1`, id); err != nil {
+	if _, err := testDB.Exec(`UPDATE bookings SET status = 'confirmed', deposit_amount = 150, balance_amount = 850 WHERE id = $1`, id); err != nil {
 		t.Fatalf("seedPayableBooking: %v", err)
 	}
 	return id

@@ -134,7 +134,7 @@ D6 decidido (2026-11-09): las dos cosas, lo legal y lo técnico. Checklist armad
 - [ ] **Backups de la base de PROD**, y probar al menos una vez que se pueden restaurar. Revisar qué incluye el plan del proveedor elegido (D1).
 - [ ] **Contraseña mínima de 8 caracteres** (hoy son 6; el máximo de 72 bytes, límite de bcrypt, ya se valida) y contraseñas fuertes para las cuentas de staff.
 - [ ] **Secretos de PROD:** solo en las variables del proveedor y en el environment `production` de GitHub. Rotar cualquiera que se haya compartido o pegado en un chat.
-- [ ] **Dependencias con vulnerabilidades conocidas:** `govulncheck` (Go) y `npm audit` (frontend) en el CI, y Dependabot en GitHub.
+- [x] **Dependencias con vulnerabilidades conocidas** (2026-12-23): `govulncheck` (Go) y `npm audit` (frontend) corren todos los lunes y en cada PR que cambia dependencias, en un workflow aparte para no frenar deploys (ver `docs/DEPLOY.md`). Se actualizaron las que ya tenían avisos. Falta prender Dependabot en la configuración de GitHub.
 - [ ] Cerrar el riesgo de vinculación de Google por email (ver E5).
 
 **Conveniente:**

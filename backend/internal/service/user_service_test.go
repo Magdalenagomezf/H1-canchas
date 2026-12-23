@@ -124,7 +124,7 @@ func TestUserService_Register_Validations(t *testing.T) {
 		{"empty phone", "Juan", "", "password1", ErrPhoneRequired},
 		{"whitespace phone", "Juan", "   ", "password1", ErrPhoneRequired},
 		{"empty password", "Juan", "1122334455", "", ErrPasswordRequired},
-		{"short password", "Juan", "1122334455", "12345", ErrPasswordTooShort},
+		{"short password", "Juan", "1122334455", "1234567", ErrPasswordTooShort},
 		{"password over 72 bytes", "Juan", "1122334455", strings.Repeat("a", 73), ErrPasswordTooLong},
 	}
 
@@ -220,7 +220,7 @@ func TestUserService_CreateStaff_Validations(t *testing.T) {
 		{"empty name", "", "1122334455", "password1", ErrNameRequired},
 		{"empty phone", "Juan", "", "password1", ErrPhoneRequired},
 		{"empty password", "Juan", "1122334455", "", ErrPasswordRequired},
-		{"short password", "Juan", "1122334455", "12345", ErrPasswordTooShort},
+		{"short password", "Juan", "1122334455", "1234567", ErrPasswordTooShort},
 		{"password over 72 bytes", "Juan", "1122334455", strings.Repeat("a", 73), ErrPasswordTooLong},
 	}
 
@@ -321,6 +321,21 @@ func TestUserService_Login_UserInactive(t *testing.T) {
 	_, _, err := svc.Login(context.Background(), "1122334455", "password1")
 	if !errors.Is(err, ErrUserInactive) {
 		t.Errorf("got %v, want ErrUserInactive", err)
+	}
+}
+
+// Accounts created when the minimum was 6 keep working: the rule only applies to new passwords.
+func TestUserService_Login_AcceptsPasswordUnderTheNewMinimum(t *testing.T) {
+	hash, _ := bcrypt.GenerateFromPassword([]byte("123456"), bcrypt.MinCost)
+	repo := &mockUserRepo{
+		findByPhoneFn: func(_ context.Context, _ string) (*domain.User, error) {
+			return &domain.User{ID: 1, IsActive: true, PasswordHash: ptr(string(hash))}, nil
+		},
+	}
+	svc := newUserSvc(repo)
+
+	if _, _, err := svc.Login(context.Background(), "1122334455", "123456"); err != nil {
+		t.Errorf("unexpected error: %v", err)
 	}
 }
 

@@ -233,7 +233,7 @@ func TestPasswordReset_Confirm_UsesRegisterPasswordRule(t *testing.T) {
 	if err := svc.Confirm(context.Background(), "t", ""); !errors.Is(err, ErrPasswordRequired) {
 		t.Errorf("empty: err = %v, want ErrPasswordRequired", err)
 	}
-	if err := svc.Confirm(context.Background(), "t", "12345"); !errors.Is(err, ErrPasswordTooShort) {
+	if err := svc.Confirm(context.Background(), "t", "1234567"); !errors.Is(err, ErrPasswordTooShort) {
 		t.Errorf("short: err = %v, want ErrPasswordTooShort", err)
 	}
 	if err := svc.Confirm(context.Background(), "t", strings.Repeat("a", 73)); !errors.Is(err, ErrPasswordTooLong) {

@@ -16,7 +16,7 @@ var (
 	ErrNameRequired     = errors.New("el nombre es obligatorio")
 	ErrPhoneRequired    = errors.New("el teléfono es obligatorio")
 	ErrPasswordRequired = errors.New("la contraseña es obligatoria")
-	ErrPasswordTooShort = errors.New("la contraseña debe tener al menos 6 caracteres")
+	ErrPasswordTooShort = errors.New("la contraseña debe tener al menos 8 caracteres")
 	// Over maxPasswordBytes (the bcrypt limit). The limit counts bytes, not
 	// characters ("ñ" is 2), so the message gives no number.
 	ErrPasswordTooLong = errors.New("la contraseña es demasiado larga")

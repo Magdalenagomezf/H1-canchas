@@ -37,8 +37,8 @@ export default function Navbar() {
   return (
     <>
       <nav className="fixed top-0 inset-x-0 z-50 h-[58px] bg-dark-surface border-b border-white/[0.07] flex items-center justify-between px-6 shadow-[0_2px_16px_rgba(0,0,0,0.2)]">
-        <Link to="/" className="font-serif text-xl text-white tracking-tight">
-          H1 <span className="text-lime italic">Canchas</span>
+        <Link to="/" className="flex items-center">
+          <img src="/brand/club-h1-mark-white.svg" alt="Club H1" className="h-7 w-auto" />
         </Link>
 
         {/* Desktop nav */}
@@ -112,9 +112,7 @@ export default function Navbar() {
               className="fixed right-0 top-0 bottom-0 z-50 w-[280px] bg-dark-surface border-l border-white/[0.07] flex flex-col p-6"
             >
               <div className="flex items-center justify-between mb-8">
-                <span className="font-serif text-xl text-white">
-                  H1 <span className="text-lime italic">Canchas</span>
-                </span>
+                <img src="/brand/club-h1-mark-white.svg" alt="Club H1" className="h-7 w-auto" />
                 <button
                   onClick={() => setMobileOpen(false)}
                   className="text-white/60 hover:text-white transition-colors"

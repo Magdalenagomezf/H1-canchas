@@ -16,7 +16,7 @@ const S={s:0,d:0,h:21};
 const libre=()=>{if(!ocupado(S.s,S.d,S.h))return;S.h=HORAS.filter(h=>!ocupado(S.s,S.d,h)).sort((a,b)=>Math.abs(a-S.h)-Math.abs(b-S.h))[0]};
 const $=q=>document.querySelector(q);
 document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=`<img src="img/club-h1-icono.svg" alt="Club H1" width="60" height="60">`);
-document.querySelectorAll('[data-pie]').forEach(e=>{e.className='pie';e.id='ubicacion';e.innerHTML=`<div><img src="img/club-h1-blanco.svg" alt="Club H1, Fray M. Esquiú"></div>
+document.querySelectorAll('[data-pie]').forEach(e=>{e.className='pie';e.id='ubicacion';e.innerHTML=`<div><img src="img/club-h1-fondo-negro.svg" alt="Club H1, Fray M. Esquiú"></div>
 <div><h3>Dónde estamos</h3><p>Fray Mamerto Esquiú, Catamarca</p></div><div><h3>Horarios</h3><p>Todos los días, de 12 a 24</p></div>
 <p class="nota">Prototipo de diseño. Los horarios libres y ocupados son de muestra.</p>`});
 function pintarDias(el,cb){el.className='dias';el.innerHTML=DIAS.map((d,i)=>`<button aria-pressed="${i==S.d}">${d}</button>`).join('');

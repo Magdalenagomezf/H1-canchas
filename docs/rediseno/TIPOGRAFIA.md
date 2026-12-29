@@ -86,7 +86,7 @@ Con las fuentes instaladas ya no se piden a Google. Después se pueden sacar `fo
 Archivos: `Logos H1 - Opcion 1 Outfit.zip`. Usar siempre el SVG; no escribir "Club H1" con la fuente.
 
 - **Menú y pestaña:** `3 Icono/club-h1-perfil-instagram.svg`, tal cual está, con su fondo blanco.
-- **Pie de página:** logo completo en blanco (`4 Un solo color/club-h1-un-color-blanco.svg`), de 200px de ancho o más.
+- **Pie de página:** logo completo (`2 Fondo negro/club-h1-fondo-negro.svg`), de 200px de ancho o más.
 - **No usar `club-h1-fondo-negro.svg` en chico sobre la página oscura:** el azul marino casi no contrasta con el fondo.
 
 ## Para terminar

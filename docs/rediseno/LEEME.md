@@ -23,7 +23,7 @@ Para verlo, desde la raíz del repo: `npx serve docs/rediseno` (necesita interne
 ## Cambios pedidos después del prototipo (29/12/2026)
 El prototipo ya los muestra.
 
-- **Logo:** en el menú y en la pestaña, `img/club-h1-icono.svg` (H y 1 en azul, barras claras y pelota, sobre blanco), que es `club-h1-perfil-instagram.svg` del zip `Logos H1 - Opcion 1 Outfit.zip`. En el pie, `img/club-h1-blanco.svg` (`club-h1-un-color-blanco.svg` del zip).
+- **Logo:** en el menú y en la pestaña, `img/club-h1-icono.svg` (H y 1 en azul, barras claras y pelota, sobre blanco), que es `club-h1-perfil-instagram.svg` del zip `Logos H1 - Opcion 1 Outfit.zip`. En el pie, `img/club-h1-fondo-negro.svg`, del mismo zip.
 - **Distribución del club, confirmada:** cuatro canchas en vertical, una al lado de la otra; cruzando un pasillo, los quinchos en vertical; desde la última cancha hacia la derecha, a la altura de los quinchos, dos filas de locales enfrentadas que forman un pasillo.
 - "Pádel" y "Quinchos" se escriben una sola vez cada uno, más chicos y lejos del título.
 - "Ver disponibilidad" con una sola línea, en lugar de "Ver horarios" con dos barras.

@@ -1,0 +1,25 @@
+# Security updates only: Dependabot opens a pull request when a dependency has a
+# known vulnerability. The limit of 0 turns off the routine version updates, and
+# does not apply to security updates. They also need "Dependabot security
+# updates" enabled in the repository settings (see docs/DEPLOY.md).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      backend-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      frontend-security:
+        applies-to: security-updates
+        patterns: ["*"]

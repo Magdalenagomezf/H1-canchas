@@ -135,7 +135,7 @@ D6 decidido (2026-11-09): las dos cosas, lo legal y lo técnico. Checklist armad
 - [x] **Contraseña mínima de 8 caracteres** (2026-12-23; antes 6) al registrarse, crear cuentas de staff y restablecer. Las cuentas que ya tenían una más corta siguen entrando.
 - [ ] **Contraseñas fuertes para las cuentas de staff** de PROD: se cargan en la puesta en marcha (E19).
 - [ ] **Secretos de PROD:** solo en las variables del proveedor y en el environment `production` de GitHub. Rotar cualquiera que se haya compartido o pegado en un chat.
-- [ ] **Dependencias con vulnerabilidades conocidas:** `govulncheck` (Go) y `npm audit` (frontend) en el CI, y Dependabot en GitHub.
+- [x] **Dependencias con vulnerabilidades conocidas** (2026-12-23): `govulncheck` (Go) y `npm audit` (frontend) corren todos los lunes y en cada PR que cambia dependencias, en un workflow aparte para no frenar deploys (ver `docs/DEPLOY.md`). Se actualizaron las que ya tenían avisos. Falta prender Dependabot en la configuración de GitHub.
 - [ ] Cerrar el riesgo de vinculación de Google por email (ver E5).
 
 **Conveniente:**

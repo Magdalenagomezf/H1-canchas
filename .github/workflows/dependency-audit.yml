@@ -1,0 +1,58 @@
+name: Dependency audit
+
+# Looks for known vulnerabilities in the dependencies: every week, because new
+# ones are published for code that did not change, and on each pull request that
+# touches the dependencies.
+#
+# It lives apart from ci.yml on purpose: deploys wait for CI, and a
+# vulnerability published today must not block an urgent fix. A failed weekly
+# run emails the failure; what to do is in docs/DEPLOY.md.
+# GitHub disables scheduled workflows after 60 days without repository activity.
+
+on:
+  schedule:
+    - cron: "0 12 * * 1" # Mondays, 12:00 UTC
+  pull_request:
+    paths:
+      - backend/go.mod
+      - backend/go.sum
+      - frontend/package.json
+      - frontend/package-lock.json
+      - .github/workflows/dependency-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (govulncheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      # Fails only for vulnerabilities in code the backend actually calls.
+      - run: govulncheck ./...
+
+  frontend:
+    name: Frontend (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Reads package-lock.json, so nothing has to be installed.
+      - run: npm audit --audit-level=high

@@ -124,6 +124,14 @@ Los tests de integración y E2E corren contra QA y dejan sus datos: canchas "E2E
 - Configuración, una sola vez: en Supabase, proyecto de QA → **Connect** → copiá la cadena **Session pooler** (los runners de GitHub no tienen IPv6 y la conexión directa sí lo necesita), reemplazá `[YOUR-PASSWORD]` por la contraseña de la base y guardala como secret `QA_DATABASE_URL` del environment `qa`.
 - A mano desde tu compu (prueba sin borrar; agregá `-v apply=1` para borrar): `psql "<cadena de QA>" -v ON_ERROR_STOP=1 -f scripts/qa-cleanup.sql`
 
+## Vulnerabilidades en dependencias
+
+`.github/workflows/dependency-audit.yml` busca vulnerabilidades conocidas en las librerías del backend (`govulncheck`) y del frontend (`npm audit`). Corre todos los lunes y en cada PR que cambia dependencias; también a mano (Actions → Dependency audit → Run workflow). No frena los deploys: una vulnerabilidad publicada hoy no tiene que impedir un arreglo urgente.
+
+- Si falla, GitHub te manda un mail. Backend: actualizar el módulo que indica con `go get <módulo>@<versión>` y `go mod tidy`; si dice "Standard library", subir la versión de `go` en `backend/go.mod`. Frontend: `npm audit fix`.
+- El backend falla solo por vulnerabilidades en código que la app usa; el frontend, desde gravedad alta.
+- Dependabot abre solo el PR con la actualización de seguridad (`.github/dependabot.yml`). Se prende una sola vez: en GitHub, Settings → Advanced Security → **Dependabot alerts** y **Dependabot security updates** → Enable.
+
 ## Qué no hacer
 
 - **No uses "Manual Deploy"** en Render ni redeploys desde el panel de Vercel en el día a día: se saltean los tests y QA. Son salidas de emergencia.

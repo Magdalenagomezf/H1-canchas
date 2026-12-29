@@ -10,7 +10,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 a{color:inherit}
 :focus-visible{outline:2px solid #fff;outline-offset:3px}
 .nav{position:absolute;inset:0 0 auto;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px var(--borde)}
-.nav svg{height:46px;width:auto;display:block}
+.nav img{width:60px;height:60px;display:block}
 .nav div{display:flex;gap:clamp(16px,2.4vw,34px);align-items:center}
 .nav a{text-decoration:none;font-size:15px;padding:12px 0}
 .nav a:hover{text-decoration:underline;text-underline-offset:6px}
@@ -21,7 +21,7 @@ a{color:inherit}
 .dias button{flex:none;min-height:44px;padding:0 12px;color:var(--gris);font-size:15px;border-bottom:2px solid transparent}
 .dias button:hover{color:#fff}.dias [aria-pressed=true]{color:#fff;border-color:#fff}
 .pie{padding:clamp(56px,8vw,110px) var(--borde) 34px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:36px;background:#000}
-.pie svg{width:clamp(150px,18vw,230px);height:auto;margin:-8px 0 0 -12px}
+.pie img{display:block;width:clamp(200px,18vw,230px);height:auto;margin:-8px 0 0 -12px}
 .pie h3{font-size:16px;font-weight:600;margin-bottom:6px}.pie p{color:var(--gris)}
 .nota{grid-column:1/-1;font-size:14px;border-top:1px solid #262b38;padding-top:18px}
 dialog{background:#fff;color:#000;border:0;padding:30px;width:min(440px,calc(100vw - 32px))}

@@ -85,11 +85,9 @@ Con las fuentes instaladas ya no se piden a Google. Después se pueden sacar `fo
 
 Archivos: `Logos H1 - Opcion 1 Outfit.zip`. Usar siempre el SVG; no escribir "Club H1" con la fuente.
 
-- **Menú sobre fondo oscuro:** solo el H1 con la pelota, como en el prototipo (`LOGO` en `comun.js`): H, 1 y pelota en blanco, barras en `#7587B2`.
-- **Pie de página:** logo completo, de 200px de ancho o más.
+- **Menú y pestaña:** `3 Icono/club-h1-perfil-instagram.svg`, tal cual está, con su fondo blanco.
+- **Pie de página:** logo completo en blanco (`4 Un solo color/club-h1-un-color-blanco.svg`), de 200px de ancho o más.
 - **No usar `club-h1-fondo-negro.svg` en chico sobre la página oscura:** el azul marino casi no contrasta con el fondo.
-- **Pestaña:** los archivos de `3 Icono`, que no cambian.
-
 ## Para terminar
 
 - `npm run build` sin errores y revisar en celular (375px) que ningún título se corte.

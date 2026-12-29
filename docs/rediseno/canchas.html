@@ -43,16 +43,28 @@ footer{position:relative;z-index:4}
  #semana button{height:38px}#semana{grid-template-columns:24px repeat(7,minmax(0,1fr))}
  .resumen{position:sticky;bottom:0;background:#000;margin:0 calc(var(--borde)*-1);padding:12px var(--borde) 14px;z-index:3}#cuando{font-size:15px}#cuando b{font-size:16px}.resumen .cta{padding:0 18px;min-height:50px;font-size:16px}}
 
+#elegir,#confirma{display:grid;gap:20px}
+/* El turno elegido: línea de luz arriba y datos sobre negro */
+#confirma{gap:26px;animation:entra .45s ease-out}@keyframes entra{from{opacity:0;transform:translateY(14px)}}
+#confirma h2{outline:0}
+.turno{position:relative;padding-top:26px;font-size:20px}.turno::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:#fff;box-shadow:0 0 12px 1px #7f9cf0,0 0 40px 5px rgba(63,102,212,.7)}
+.turno b{display:block;font:300 clamp(30px,3vw,42px)/1.1 Outfit,Manrope,sans-serif;letter-spacing:-.01em;margin-bottom:10px}
+#confirma dl{margin:0}#confirma dl div{display:flex;justify-content:space-between;align-items:baseline;border-block:1px solid #2b3244;padding:16px 0}
+#confirma dt,.ayuda{color:var(--gris)}#confirma dd{margin:0;font-size:24px;font-weight:600}
+.acciones{display:flex;align-items:center;gap:12px 28px;flex-wrap:wrap}#cambiar{min-height:52px;text-decoration:underline;text-underline-offset:6px}#aviso{min-height:1.5em;color:var(--gris)}
 </style><link rel="stylesheet" href="tipo.css"></head><body>
 <div id="velo"></div>
 <nav class="nav" aria-label="Principal"><a href="index.html" data-logo></a><div><a class="txt" href="#ubicacion">Ubicación</a><a href="#hero">Ingresar</a></div></nav>
 <div id="hero"><canvas id="gl" aria-label="Cancha en 3D. Tocá para tirar la pelota"></canvas></div>
-<main><div class="quien"><button id="cerrar">Volver al club</button><h1 id="nombre" class="titulo"></h1><p id="desc"></p></div>
+<main><div class="quien"><h1 id="nombre" class="titulo"></h1><p id="desc"></p></div>
 <section id="panel" aria-label="Disponibilidad">
-<div class="fila"><h2>Elegí tu turno</h2><div id="vista" role="group" aria-label="Cómo ver los horarios"><button aria-pressed="true">Por día</button><button aria-pressed="false">Semana completa</button></div></div>
-<div id="dia" style="display:grid;gap:22px"><div id="fechas" role="group" aria-label="Día"></div><div id="turnos" role="group" aria-label="Horario"></div></div>
-<div id="sem" hidden><div id="semana" role="group" aria-label="Horarios de los próximos siete días"></div><p class="clave"><span><i></i>Libre</span><span><i></i>Ocupado o ya pasó</span></p></div>
-<div class="resumen"><p id="cuando" aria-live="polite"></p><button class="cta" id="ir"></button></div>
+<div id="elegir"><h2>Elegí tu turno</h2>
+<div id="fechas" role="group" aria-label="Día"></div><div id="turnos" role="group" aria-label="Horario"></div>
+<div class="resumen"><p id="cuando" aria-live="polite"></p><button class="cta" id="ir"></button></div></div>
+<div id="confirma" hidden><h2 tabindex="-1">Tu turno</h2><p class="turno"><b id="cdia"></b><span id="chora"></span></p>
+<dl><div><dt>Precio del turno</dt><dd id="cprecio"></dd></div></dl>
+<p class="ayuda">Lo confirmás pagando una seña con Mercado Pago. Tenés 20 minutos. El resto lo pagás en el club.</p>
+<div class="acciones"><button class="cta" id="pagar">Pagar la seña</button><button id="cambiar">Cambiar horario</button></div><p id="aviso" role="status"></p></div>
 </section></main>
 <footer data-pie></footer>
 <script src="comun.js"></script>
@@ -61,25 +73,26 @@ const [q0,forma='club']=location.hash.slice(1).split('-'),quien=q0;
 /* Desde el club de noche los horarios son de todas juntas: un turno está libre si queda alguna */
 const NU=forma=='club'?({padel:4,quincho:2}[quien]||0):0;const cuantas=(d,h)=>libresA(d,h).length;S.s=Math.max(0,DEPORTES.findIndex(d=>d.id==quien));const X=DEPORTES[S.s];
 document.title=X.n+', disponibilidad';$('#nombre').textContent=X.n;$('#desc').textContent=X.d;requestAnimationFrame(()=>setTimeout(()=>$('#velo').className='abre',120));
-$('#cerrar').onclick=()=>{$('#velo').className='';setTimeout(()=>location.href='index.html',300)};addEventListener('pageshow',e=>e.persisted&&location.reload());
+addEventListener('pageshow',e=>e.persisted&&location.reload());
 let elegida=false;const F=Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d}),fmt=(d,o)=>d.toLocaleDateString('es-AR',o).replace('.','');
 /* ocupado o ya pasó */
 const oc1=(k,d,h)=>((S.s*7+k*4+d*5+h*11+(h%3)*(k+1))%9)<4,libresA=(d,h)=>[...Array(NU).keys()].filter(k=>!oc1(k,d,h));
 const no=(d,h)=>(NU?!cuantas(d,h):ocupado(S.s,d,h))||(d==0&&h<=new Date().getHours());
 if(HORAS.every(h=>no(0,h)))S.d=1;
-const Fe=$('#fechas'),Tu=$('#turnos'),Se=$('#semana');
+const Fe=$('#fechas'),Tu=$('#turnos');
 Fe.innerHTML=F.map(d=>`<button>${fmt(d,{weekday:'short'})}<b>${d.getDate()}</b>${fmt(d,{month:'short'})}</button>`).join('');
 Tu.innerHTML=HORAS.map(h=>`<button>${h}:00 a ${h==23?'00':h+1}:00</button>`).join('');
-const semana=()=>{Se.innerHTML='<span></span>'+F.slice(0,7).map(d=>`<span><div>${fmt(d,{weekday:'short'})}<b>${d.getDate()}</b></div></span>`).join('')+HORAS.map(h=>`<span>${h}</span>`+F.slice(0,7).map((d,i)=>`<button data-d="${i}" data-h="${h}" aria-label="${fmt(d,{weekday:'long',day:'numeric'})}, ${h}:00${no(i,h)?', ocupado':''}"${no(i,h)?' disabled':''}></button>`).join('')).join('');};semana();
+const hora=()=>`${S.h}:00 a ${S.h==23?'00':S.h+1}:00`,dia=()=>fmt(F[S.d],{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()).replace(',','');
 const pintar=()=>{[...Fe.children].forEach((b,i)=>b.setAttribute('aria-pressed',i==S.d));[...Tu.children].forEach((b,i)=>{const n=no(S.d,HORAS[i]);b.disabled=n;b.setAttribute('aria-pressed',elegida&&HORAS[i]==S.h)});
- Se.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',elegida&&b.dataset.d==S.d&&b.dataset.h==S.h));
- const f=fmt(F[S.d],{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()).replace(',','');
- $('#cuando').innerHTML=elegida?`<b>${f}</b>${S.h}:00 a ${S.h==23?'00':S.h+1}:00, ${pesos(X.precio)}`:`<b>${pesos(X.precio)} el turno</b>Dura una hora`;$('#ir').disabled=!elegida;$('#ir').textContent=elegida?'Reservar turno':'Elegí un horario'};
+ $('#cuando').innerHTML=elegida?`<b>${dia()}</b>${hora()}, ${pesos(X.precio)}`:`<b>${pesos(X.precio)} el turno</b>`;$('#ir').disabled=!elegida;$('#ir').textContent=elegida?'Reservar turno':'Elegí un horario'};
 /* Al elegir la hora, en la cancha cambia la luz y sale un pelotazo */
 const elegir=(d,h)=>{S.d=d;S.h=h;elegida=true;pintar();if(window.M3){const m=M3.MOD[S.s];if(m.bola)M3.tirar((Math.random()-.5)*m.w*.6,(M3.bola.position.z>0?-1:1)*m.l*.3,.8);M3.ver()}};
-[...Fe.children].forEach((b,i)=>b.onclick=()=>{S.d=i;elegida=false;pintar()});[...Tu.children].forEach((b,i)=>b.onclick=()=>elegir(S.d,HORAS[i]));Se.onclick=e=>{const b=e.target.closest('button');if(b)elegir(+b.dataset.d,+b.dataset.h)};
-const V=[...$('#vista').children];V.forEach((b,i)=>b.onclick=()=>{V.forEach((c,j)=>c.setAttribute('aria-pressed',i==j));$('#dia').hidden=i==1;$('#sem').hidden=i==0;if(i==1&&S.d>6){S.d=0;elegida=false}pintar()});
-$('#ir').onclick=reservar;if(NU)$('#desc').textContent=quien=='quincho'?'Con asador, hasta 25 personas':'Con paredes de vidrio';
+[...Fe.children].forEach((b,i)=>b.onclick=()=>{S.d=i;elegida=false;pintar()});[...Tu.children].forEach((b,i)=>b.onclick=()=>elegir(S.d,HORAS[i]));
+/* Reservar: el mismo panel pasa a mostrar el turno, sin ventana encima */
+const paso=c=>{$('#elegir').hidden=c;$('#confirma').hidden=!c;$('#aviso').textContent=''};
+$('#ir').onclick=()=>{$('#cdia').textContent=dia();$('#chora').textContent=hora();$('#cprecio').textContent=pesos(X.precio);paso(true);$('#confirma h2').focus({preventScroll:true});$('#panel').scrollIntoView({block:'nearest'})};
+$('#cambiar').onclick=()=>{paso(false);$('#ir').focus({preventScroll:true})};$('#pagar').onclick=()=>$('#aviso').textContent='Es un prototipo: en la página real, acá se abre Mercado Pago.';
+if(NU)$('#desc').textContent=quien=='quincho'?'Con asador, hasta 25 personas':'';
 pintar();
 window.OPC={nace:true,fija:true,vista:(M,m)=>{const p=M.ancho/M.alto;if(M.ancho<=900)return{d:m.d*Math.max(1.12,1.5/p),oy:.06,el:.5};const libre=1-Math.min(680,Math.max(500,M.ancho*.44))/M.ancho;
  return{ox:(1-libre)/2,oy:.05,d:m.d*Math.max(1,1.5/(p*libre)),el:.5}}};

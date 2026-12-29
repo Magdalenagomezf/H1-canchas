@@ -89,28 +89,37 @@ details p{color:var(--gris);font-size:17px;padding:0 40px 24px 0;max-width:60ch}
 @media(max-width:800px){#nombre{font-size:min(11.4vw,54px)}#sel{flex-direction:column;gap:0}#sel>div{flex:none!important;height:78px;transition:height .55s cubic-bezier(.2,.8,.2,1)}#sel .si{height:150px}#sel .n{padding-top:13px}#sel .n b{font-size:27px}#sel .n span{font-size:16px;margin-top:3px}.fa #sel .v{right:auto;left:-14px;top:auto;bottom:10px;min-height:56px;font-size:20px}#paneles article.ab{height:380px}#paneles article{height:110px}#taller button{flex:1 1 40%}#marcas button{font-size:13px!important}}
 
 @media(max-width:800px){.fa .ui{padding-bottom:14px}}
+/* "Ver disponibilidad": texto con una sola línea que se enciende */
+#sel .v::before{display:none}
+.fa #sel .v,.fa #sel .v:hover{padding:0;min-height:52px}
+#sel .v::after,#sel .v:hover::after{inset:auto 0 6px;width:100%;height:2px;background:#fff;transform-origin:0 0;transition:box-shadow .35s}
+#sel .v:hover::after{box-shadow:0 0 12px 2px #7f9cf0,0 0 40px 6px rgba(63,102,212,.8)}
+/* Lugar para las fotos reales del paseo */
+.fotos{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;height:min(72svh,620px);margin-top:44px}
+.fotos div{display:grid;place-items:end start;padding:18px;border:1px solid #2b3244;color:var(--gris)}.fotos div:first-child{grid-row:1/3}
+/* Los tres pasos, sobre negro */
+#como{background:none;margin-top:0;padding-bottom:0}#como li{border-top:1px solid #2b3244}#como li p{color:var(--gris)}
+@media(max-width:800px){.fa #sel .v{left:0}.fotos{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}.fotos div,.fotos div:first-child{grid-row:auto;aspect-ratio:16/10}}
 </style><link rel="stylesheet" href="tipo.css"></head><body class="fa">
 <div id="velo"></div>
 <header id="hero"><div id="rayo" aria-hidden="true"><i></i><i></i><b></b></div>
-<nav class="nav" aria-label="Principal"><a href="#hero" data-logo></a><div><a class="txt" href="#espacios">Espacios</a><a class="txt" href="#complejo">El complejo</a><a class="txt" href="#ubicacion">Ubicación</a><a href="#hero">Ingresar</a></div></nav>
+<nav class="nav" aria-label="Principal"><a href="#hero" data-logo></a><div><a class="txt" href="#paseo">El paseo</a><a class="txt" href="#ubicacion">Ubicación</a><a href="#hero">Ingresar</a></div></nav>
 <canvas id="gl" aria-label="El club de noche, visto desde arriba"></canvas><div class="capa" id="marcas"></div>
 <div class="ui"><h1 id="nombre">Reservá tu turno</h1><div id="sel" role="group" aria-label="Elegí qué reservar"></div></div>
 <div id="taller"><p id="tt"></p><button id="gi">Girar</button><button id="cp">Copiar distribución</button><button id="re">Empezar de nuevo</button></div></header>
 <main>
-<section id="espacios"><h2>Canchas de pádel y quinchos</h2><p class="lead">Se reservan por turno, todos los días de 12 a 24.</p><div id="paneles"></div></section>
+<section id="paseo"><h2>Paseo H1</h2><p class="lead">Los locales, a unos pasos de la cancha.</p>
+<div class="fotos"><div><span>Foto del pasillo de locales</span></div><div><span>Foto de un local</span></div><div><span>Foto de noche</span></div></div></section>
 <section id="como"><h2>Reservás en tres pasos</h2><ol>
 <li><h3>1. Elegís el espacio</h3><p>Una cancha de pádel o un quincho.</p></li>
-<li><h3>2. Elegís día y hora</h3><p>Ves los horarios libres en el momento. Cada turno dura una hora.</p></li>
+<li><h3>2. Elegís día y hora</h3><p>Ves en el momento los que están libres.</p></li>
 <li><h3>3. Pagás la seña</h3><p>Con Mercado Pago. El resto lo pagás en el club, el día que venís.</p></li></ol></section>
-<section id="complejo"><h2>Las canchas están dentro de un paseo comercial</h2><p class="lead">Está en Fray Mamerto Esquiú. Dejás el auto adentro y tenés los locales al lado de las canchas.</p>
-<div class="galeria"><img src="img/lugar1.jpg" alt="Ingreso al paseo comercial, con árboles y locales iluminados" loading="lazy"><img src="img/lugar3.jpg" alt="Galería entre los locales y el estacionamiento cubierto" loading="lazy">
-<ul><li><b>Estacionamiento</b>Dentro del complejo</li><li><b>Locales</b>Paseo H1</li><li><b>Galería</b>Para caminar entre los locales</li><li><b>Quinchos</b>Con asador, hasta 25 personas</li></ul></div></section>
 <section id="dudas"><h2>Antes de reservar</h2><div>
-<details open><summary>¿Necesito una cuenta?</summary><p>Sí. Te registrás con tu teléfono o entrás con Google. Ahí te quedan guardadas tus reservas.</p></details>
-<details><summary>¿Tengo que pagar todo por internet?</summary><p>No. Para confirmar el turno pagás una seña con Mercado Pago y el resto en el club.</p></details>
-<details><summary>¿Puedo elegir la cancha?</summary><p>No. Reservás el horario y el club te asigna una de las que estén libres.</p></details>
-<details><summary>¿Cuánto dura un turno?</summary><p>Una hora. Si querés jugar más, reservás el turno que sigue.</p></details>
-<details><summary>¿Se puede reservar un quincho sin jugar?</summary><p>Sí, se reserva aparte, como cualquier otro espacio.</p></details></div></section>
+<details open><summary>¿Cuánto pago al reservar?</summary><p>Una seña, con Mercado Pago. El resto lo pagás en el club, el día que venís.</p></details>
+<details><summary>¿Cuánto tiempo tengo para pagar la seña?</summary><p>20 minutos. Si no la pagás, el turno se libera para otra persona.</p></details>
+<details><summary>¿Qué cancha me toca?</summary><p>Reservás el horario, no una cancha en particular. En la recepción te dicen cuál es cuando llegás.</p></details>
+<details><summary>¿Puedo cancelar?</summary><p>Si todavía no pagaste la seña, cancelás desde Mis reservas. Si ya la pagaste, escribinos y lo vemos con vos.</p></details>
+<details><summary>¿Puedo reservar un quincho sin jugar?</summary><p>Sí, se reserva aparte.</p></details></div></section>
 </main><footer data-pie></footer>
 <script src="comun.js"></script><script src="plano.js"></script>
 <script src="club.js"></script><script src="escena.js"></script></body></html>

@@ -28,8 +28,8 @@ El prototipo ya los muestra.
 - "Pádel" y "Quinchos" se escriben una sola vez cada uno, más chicos y lejos del título.
 - "Ver disponibilidad" con una sola línea, en lugar de "Ver horarios" con dos barras.
 - Sin "Con paredes de vidrio", sin la sección de pádel y quinchos y sin la del paseo comercial. En su lugar va "Paseo H1".
-- **Al bajar por la portada se retoma la web actual** (`abajo.css`, `abajo.js`, `barra.css`): menú fijo, Paseo H1 con su frase y las fotos que pasan solas, datos del club, cómo reservar sobre negro, "Reservá tu turno" en grande, tres preguntas y pie con ubicación, contacto y horarios.
-- **A confirmar:** la franja "04 canchas, 02 quinchos" contradice la regla de no decir cuántos hay. No se copió "01 cancha de fútbol" (no está construida) ni "Canchas techadas" (son al aire libre): dice "Canchas iluminadas".
+- **Al bajar por la portada se retoma la web actual** (`abajo.css`, `abajo.js`, `barra.css`): menú fijo, Paseo H1 con su frase y las fotos que pasan solas (sin barras de avance), una fila con lo que tiene el club, cómo reservar sobre negro, "Reservá tu turno" en grande, tres preguntas y pie con ubicación, contacto y horarios.
+- La fila del club lleva solo palabras, sin números ni horario: Canchas de pádel, Quinchos con parrilla, Estacionamiento, Zona comercial. En celular, esa fila y los tres pasos siguen uno al lado del otro, más chicos.
 - Turnos y botones con los colores y el movimiento de la web actual.
 - Días: siete a la vista desde hoy, en un solo renglón. Una flecha pasa a los siete siguientes (hoy se reserva hasta 14 días) y vuelve.
 - Horarios: solo día y horario, sin "Por día" ni "Semana completa". Sin "Volver al club": se vuelve con el logo.

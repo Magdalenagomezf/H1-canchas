@@ -13,21 +13,8 @@ main section{padding:clamp(76px,10vw,150px) var(--borde)}
 .marco{position:relative;overflow:hidden;aspect-ratio:16/10;background:#dfe3ec;clip-path:inset(100% 0 0);transition:clip-path .8s cubic-bezier(.22,1,.36,1)}.ver .marco{clip-path:inset(0)}
 .marco img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:translateX(100%);transition:transform .9s cubic-bezier(.65,0,.2,1)}
 .marco img:first-child{transform:none}
-/* Una línea por foto: la que está en pantalla se va llenando */
-.tiempos{display:flex;gap:8px}.tiempos button{flex:1;height:44px;position:relative}
-.tiempos button::before,.tiempos i{content:"";position:absolute;left:0;right:0;top:16px;height:2px;background:#cdd3e0}
-.tiempos i{background:var(--marino);transform:scaleX(0);transform-origin:0 0}
-.tiempos [aria-current=true] i{animation:llena 4.5s linear forwards}@keyframes llena{to{transform:none}}
-.tiempos button:hover::before{background:var(--barra)}
-.pasa:not(.vista) i,.pasa:focus-within i{animation-play-state:paused!important}
-@media(hover:hover){.pasa:hover i{animation-play-state:paused!important}}
-@media(prefers-reduced-motion:reduce){.tiempos [aria-current=true] i{transform:none}}
-
-.datos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px;border-top:1px solid #cdd3e0;padding-top:34px;margin-top:clamp(48px,6vw,88px)}
-.datos b{display:block;font:300 clamp(44px,5.4vw,84px)/1 Outfit,Manrope,sans-serif;letter-spacing:-.03em}
-.datos span{display:block;margin-top:10px;color:#3d4659}
-.tiene{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:clamp(36px,4vw,56px);font-weight:500}
-.tiene li+li::before{content:"·";margin-right:14px;color:var(--barra)}
+/* Lo que tiene el club, en una fila pegada a las fotos */
+.tiene{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:14px 28px;margin-top:clamp(28px,3vw,44px);border-top:1px solid #cdd3e0;padding-top:clamp(20px,2vw,28px);font:400 clamp(19px,1.75vw,26px)/1.25 Outfit,Manrope,sans-serif}
 
 /* Cómo reservar: números grandes unidos por una línea que se dibuja */
 #como{border-bottom:1px solid #1c2233}
@@ -50,7 +37,7 @@ details p{color:var(--gris);padding:0 40px 24px 0;max-width:60ch}
 
 @media(max-width:800px){
  .lugar,#dudas{grid-template-columns:minmax(0,1fr)}
- .datos{grid-template-columns:repeat(2,minmax(0,1fr))}
- #como ol{grid-template-columns:minmax(0,1fr);padding:6px 0 6px 28px}
- #como ol::before{width:2px;height:100%;transform:scaleY(0)}
+ .tiene{gap:12px;font-size:clamp(12.5px,3.8vw,19px)}.tiene li{min-width:min-content}
+ /* Los tres pasos siguen uno al lado del otro, más chicos */
+ #como ol{gap:12px;padding-top:26px}#como li>b{font-size:44px}#como li h3{font-size:16px!important;line-height:1.25;margin-top:16px}#como li p{font-size:13px;line-height:1.45}
 }

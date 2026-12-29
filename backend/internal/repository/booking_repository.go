@@ -401,6 +401,24 @@ func (r *bookingRepo) ReleaseConfirmationEmail(ctx context.Context, bookingID in
 	return nil
 }
 
+// LockForCollect locks the booking row until tx ends and returns its current
+// status and whether it is a maintenance block. A concurrent cancellation
+// either commits first, and is seen here, or waits for tx.
+func (r *bookingRepo) LockForCollect(ctx context.Context, tx database.Tx, id int64) (string, bool, error) {
+	var status string
+	var maintenance bool
+	err := tx.QueryRowContext(ctx, `
+		SELECT b.status, COALESCE(bb.type = $2, false)
+		FROM bookings b
+		LEFT JOIN booking_batches bb ON bb.id = b.batch_id
+		WHERE b.id = $1
+		FOR UPDATE OF b`, id, domain.BatchTypeMaintenance).Scan(&status, &maintenance)
+	if err != nil {
+		return "", false, fmt.Errorf("bookingRepo.LockForCollect: %w", err)
+	}
+	return status, maintenance, nil
+}
+
 // MarkPaidManually marca un tramo (deposit o balance) de una reserva
 // como pagado a mano (efectivo, transferencia, posnet) por un miembro
 // del staff, sin pasar por Mercado Pago. Corre dentro de tx para que el

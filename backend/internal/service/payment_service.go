@@ -30,6 +30,7 @@ type BookingRepoForPayment interface {
 	BeginTx(ctx context.Context) (database.Tx, error)
 	GetByID(ctx context.Context, id int64) (*domain.Booking, error)
 	ConfirmAfterPayment(ctx context.Context, tx database.Tx, bookingID int64, kind string) (bool, error)
+	LockForCollect(ctx context.Context, tx database.Tx, id int64) (status string, maintenance bool, err error)
 	MarkPaidManually(ctx context.Context, tx database.Tx, id int64, kind, method string, recordedBy int64) (bool, error)
 	MarkUnpaidManually(ctx context.Context, tx database.Tx, id int64, kind string) (bool, error)
 }
@@ -252,6 +253,23 @@ func (s *PaymentService) HandleWebhook(ctx context.Context, xSignature, xRequest
 	return nil
 }
 
+// collectible says why staff cannot collect a booking by hand, or nil when it
+// can: only a confirmed booking that somebody has to pay for.
+func collectible(status string, maintenance bool) error {
+	switch {
+	case status == domain.BookingStatusCancelled:
+		return ErrCollectCancelled
+	case status == domain.BookingStatusExpired:
+		return ErrCollectExpired
+	case status != domain.BookingStatusConfirmed:
+		return ErrCollectNotConfirmed
+	case maintenance:
+		return ErrCollectMaintenance
+	default:
+		return nil
+	}
+}
+
 // MarkPaidManually registra el pago de un tramo hecho fuera de Mercado Pago
 // (efectivo, transferencia, posnet).
 //
@@ -303,6 +321,16 @@ func (s *PaymentService) MarkPaidManually(ctx context.Context, bookingID int64, 
 		if close, reason, err = closedDayCheck(ctx, tx, s.closedDays, today, actor); err != nil {
 			return err
 		}
+	}
+
+	// Checked on the locked row, not on the read above: the booking may have
+	// been cancelled since then.
+	bookingStatus, maintenance, err := s.bookingRepo.LockForCollect(ctx, tx, bookingID)
+	if err != nil {
+		return fmt.Errorf("PaymentService.MarkPaidManually: %w", err)
+	}
+	if err := collectible(bookingStatus, maintenance); err != nil {
+		return err
 	}
 
 	// The flip only applies to an unpaid part. The booking exists (read

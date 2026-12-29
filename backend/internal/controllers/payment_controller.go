@@ -142,6 +142,12 @@ func (h *PaymentController) handlePaymentError(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrCorrectionReasonRequired):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "correction_reason_required"})
 
+	case errors.Is(err, service.ErrCollectCancelled),
+		errors.Is(err, service.ErrCollectExpired),
+		errors.Is(err, service.ErrCollectNotConfirmed),
+		errors.Is(err, service.ErrCollectMaintenance):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "not_collectible"})
+
 	case errors.Is(err, service.ErrVoidRequiresAdmin):
 		c.JSON(http.StatusForbidden, gin.H{"error": err.Error(), "code": "void_requires_admin"})
 

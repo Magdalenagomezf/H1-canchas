@@ -119,6 +119,11 @@ func (m *mockBookingRepoForPayment) ConfirmAfterPayment(ctx context.Context, tx 
 	}
 	return true, nil
 }
+
+// LockForCollect answers a collectible booking; the rejected states are tested against Postgres.
+func (m *mockBookingRepoForPayment) LockForCollect(context.Context, database.Tx, int64) (string, bool, error) {
+	return domain.BookingStatusConfirmed, false, nil
+}
 func (m *mockBookingRepoForPayment) MarkPaidManually(ctx context.Context, tx database.Tx, id int64, kind, method string, recordedBy int64) (bool, error) {
 	m.callLog = append(m.callLog, "bookingRepo.MarkPaidManually")
 	if m.markPaidManuallyFn != nil {

@@ -18,7 +18,7 @@ Para verlo, desde la raíz del repo: `npx serve docs/rediseno` (necesita interne
 
 ## Qué está aprobado y qué no
 - **Aprobado:** colores, tipografía y la idea de la portada (club de noche en 3D y su recorrido), con los cambios de la sección siguiente.
-- **Por rediseñar:** la interfaz de `canchas.html`. El botón blanco "Reservar turno" y las cajas de los horarios no convencen. Tienen que hacer juego con la portada: líneas finas y línea de luz en lo elegido.
+- **A aprobar:** la pantalla de horarios (`canchas.html`), rehecha con los colores sobrios de la web actual.
 
 ## Cambios pedidos después del prototipo (29/12/2026)
 El prototipo ya los muestra.
@@ -27,8 +27,10 @@ El prototipo ya los muestra.
 - **Distribución del club, confirmada:** cuatro canchas en vertical, una al lado de la otra; cruzando un pasillo, los quinchos en vertical; desde la última cancha hacia la derecha, a la altura de los quinchos, dos filas de locales enfrentadas que forman un pasillo.
 - "Pádel" y "Quinchos" se escriben una sola vez cada uno, más chicos y lejos del título.
 - "Ver disponibilidad" con una sola línea, en lugar de "Ver horarios" con dos barras.
-- Sin "Con paredes de vidrio", sin la sección de pádel y quinchos y sin la del paseo comercial. En su lugar va "Paseo H1", con recuadros que esperan las fotos reales de los locales.
-- Tres pasos sobre negro y preguntas nuevas (a revisar).
+- Sin "Con paredes de vidrio", sin la sección de pádel y quinchos y sin la del paseo comercial. En su lugar va "Paseo H1".
+- **Al bajar por la portada se retoma la web actual** (`abajo.css`, `abajo.js`, `barra.css`): menú fijo, Paseo H1 con su frase y las fotos que pasan solas, datos del club, cómo reservar sobre negro, "Reservá tu turno" en grande, tres preguntas y pie con ubicación, contacto y horarios.
+- **A confirmar:** la franja "04 canchas, 02 quinchos" contradice la regla de no decir cuántos hay. No se copió "01 cancha de fútbol" (no está construida) ni "Canchas techadas" (son al aire libre): dice "Canchas iluminadas".
+- Turnos y botones con los colores y el movimiento de la web actual.
 - Días: siete a la vista desde hoy, en un solo renglón. Una flecha pasa a los siete siguientes (hoy se reserva hasta 14 días) y vuelve.
 - Horarios: solo día y horario, sin "Por día" ni "Semana completa". Sin "Volver al club": se vuelve con el logo.
 - Al reservar, el mismo panel muestra el turno elegido, sin ventana encima.
@@ -68,7 +70,7 @@ Hoy se reserva un `space_id` con un `slot_id`. En el diseño nuevo la persona el
 9. **Limpieza:** paleta verde y componentes de la portada vieja sin uso.
 
 ## Pendiente del club, no frena el arranque
-- Si las canchas tienen techo.
-- Fotos propias, también de los locales del paseo: las de `img/` son de muestra y pueden verse marcas de otros lugares.
+- Qué pasa con el turno y la seña si llueve (las canchas son al aire libre).
+- Fotos propias, también de los locales del paseo: las de `img/` son de muestra. Las del paseo son imágenes del proyecto y en dos se lee el cartel "UNO".
 - WhatsApp y link de Google Maps reales en `landing/content.ts`. La localidad es Fray Mamerto Esquiú.
 - Probar el 3D en celulares reales, incluido uno viejo.

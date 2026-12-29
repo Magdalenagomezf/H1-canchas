@@ -35,13 +35,16 @@ Sin dorado y sin verde en la interfaz. Degradados solo para oscurecer detrás de
 ## Forma y movimiento
 - Esquinas rectas. Sin sombras en tarjetas.
 - Zonas para tocar de 44 px de alto como mínimo.
+- **Botones:** caja azul `#2B3F6B` con texto blanco; al pasar el mouse se iluminan y la flecha avanza. Las acciones secundarias son texto con una línea que crece desde la izquierda.
+- **Menú:** fijo. Transparente sobre el 3D y negro al bajar, con el botón "Reservar".
+- **Turnos:** libre en gris oscuro, reservado apagado y tachado, elegido en azul con la línea de luz.
 - Elemento propio: la **línea de luz**. Lo elegido se marca con una línea blanca que se enciende con brillo azul.
 - El movimiento grande es solo del 3D. En la interfaz, transiciones de 200 a 700 ms.
 - Con `prefers-reduced-motion`, sin animación automática.
 - Foco de teclado visible: borde blanco de 2 px.
 
 ## Pantallas
-**Portada `/`:** un rayo de luz abre la página y aparece el club completo. Al tocar "Pádel" la cámara se acerca a todas las canchas juntas; al tocar "Quinchos", al quincho. Recién ahí aparece "Ver disponibilidad". Tocar de nuevo lo elegido, tocar el piso o Escape vuelve a la vista general. Más abajo: el paseo y sus locales, tres pasos, preguntas y pie.
+**Portada `/`:** un rayo de luz abre la página y aparece el club completo. Al tocar "Pádel" la cámara se acerca a todas las canchas juntas; al tocar "Quinchos", al quincho. Recién ahí aparece "Ver disponibilidad". Tocar de nuevo lo elegido, tocar el piso o Escape vuelve a la vista general. Más abajo: Paseo H1 sobre blanco (la única sección clara), cómo reservar, "Reservá tu turno" en grande, pocas preguntas y el pie con ubicación, contacto y horarios.
 
 **Horarios:** el espacio en 3D y el selector al costado (abajo en celular), para elegir día y horario. Elegir una hora mueve la pelota.
 
@@ -50,6 +53,6 @@ Sin dorado y sin verde en la interfaz. Degradados solo para oscurecer detrás de
 ## Lo que NO va
 - Decir cuántas canchas o quinchos hay, en ninguna parte. Tampoco "quedan 2" en un turno: está libre o está tachado.
 - Elegir una cancha puntual, tampoco desde el panel. El sistema asigna una libre.
-- Precio u horarios en la portada.
-- Botones en caja azul, un botón "Ver todo el club", el texto "¿Qué reservás hoy?" o el nombre del deporte en letra gigante.
+- Precio o turnos disponibles en la portada.
+- Un botón "Ver todo el club", el texto "¿Qué reservás hoy?" o el nombre del deporte en letra gigante.
 - Horarios dibujados sobre el piso o un control deslizante para la hora.

@@ -13,10 +13,8 @@ main #panel h2,#como li h3,dialog h3{font-size:24px}.galeria li b{font-size:20px
 /* Texto, botones y ayudas */
 .lead,#paneles p,#como li p,.galeria li,details p,.quien p{font-size:16px;line-height:1.55}
 summary{font-size:18px;font-weight:500}
-.cta,#paneles div button{font-size:16px;font-weight:600}
 .fa #sel .v{font-size:18px;font-weight:600;letter-spacing:0}
 #sel .n span{font-size:16px}
-.nav a{font-weight:500}
 /* Horarios y precio */
 #turnos button{font-size:16px;font-weight:500}#turnos button:disabled{font-weight:400}#turnos [aria-pressed=true],#fechas [aria-pressed=true] b{font-weight:600}
 #fechas b{font-size:24px}#fechas button{font-size:14px}

@@ -9,7 +9,6 @@
 .titulo.sale span{transform:translateY(38%);opacity:0}
 .deps button{min-height:44px;font-size:18px;color:var(--gris);transition:color .2s}
 .deps button:hover{color:#fff}.deps [aria-pressed=true]{color:#fff;font-weight:600}
-.cta:disabled{background:#2a3040;color:#aab3c8;cursor:default}
 .sigue{min-height:88svh;display:grid;align-items:end;padding:120px var(--borde) 60px;background:linear-gradient(rgba(0,0,0,.15) 40%,rgba(0,0,0,.88)),url(img/lugar3.jpg) center/cover}
 .sigue div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 60px;align-items:end}.sigue p{font-size:18px;max-width:46ch}
 @media(max-width:800px){.sigue div{grid-template-columns:minmax(0,1fr)}

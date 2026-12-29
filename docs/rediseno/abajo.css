@@ -1,0 +1,56 @@
+/* La portada al bajar: paseo, cómo reservar, llamada final y preguntas.
+   Retoma las secciones de la web actual con la letra y los colores nuevos */
+main section{padding:clamp(76px,10vw,150px) var(--borde)}
+
+/* Lo que aparece al llegar */
+.sube{opacity:0;transform:translateY(22px);transition:opacity .7s ease-out,transform .7s cubic-bezier(.22,1,.36,1)}.ver .sube{opacity:1;transform:none}
+
+/* Paseo H1: la única sección clara */
+#paseo{background:#fff;color:#05070d}
+.lugar{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px clamp(28px,5vw,80px);align-items:center}
+.lugar p{font:300 clamp(28px,3.3vw,50px)/1.14 Outfit,Manrope,sans-serif;letter-spacing:-.015em;text-wrap:balance;margin-top:18px}
+#paseo h2{font-size:clamp(24px,2.1vw,30px);font-weight:400!important;letter-spacing:0!important;color:var(--marino)}
+.marco{position:relative;overflow:hidden;aspect-ratio:16/10;background:#dfe3ec;clip-path:inset(100% 0 0);transition:clip-path .8s cubic-bezier(.22,1,.36,1)}.ver .marco{clip-path:inset(0)}
+.marco img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:translateX(100%);transition:transform .9s cubic-bezier(.65,0,.2,1)}
+.marco img:first-child{transform:none}
+/* Una línea por foto: la que está en pantalla se va llenando */
+.tiempos{display:flex;gap:8px}.tiempos button{flex:1;height:44px;position:relative}
+.tiempos button::before,.tiempos i{content:"";position:absolute;left:0;right:0;top:16px;height:2px;background:#cdd3e0}
+.tiempos i{background:var(--marino);transform:scaleX(0);transform-origin:0 0}
+.tiempos [aria-current=true] i{animation:llena 4.5s linear forwards}@keyframes llena{to{transform:none}}
+.tiempos button:hover::before{background:var(--barra)}
+.pasa:not(.vista) i,.pasa:focus-within i{animation-play-state:paused!important}
+@media(hover:hover){.pasa:hover i{animation-play-state:paused!important}}
+@media(prefers-reduced-motion:reduce){.tiempos [aria-current=true] i{transform:none}}
+
+.datos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px;border-top:1px solid #cdd3e0;padding-top:34px;margin-top:clamp(48px,6vw,88px)}
+.datos b{display:block;font:300 clamp(44px,5.4vw,84px)/1 Outfit,Manrope,sans-serif;letter-spacing:-.03em}
+.datos span{display:block;margin-top:10px;color:#3d4659}
+.tiene{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:clamp(36px,4vw,56px);font-weight:500}
+.tiene li+li::before{content:"·";margin-right:14px;color:var(--barra)}
+
+/* Cómo reservar: números grandes unidos por una línea que se dibuja */
+#como{border-bottom:1px solid #1c2233}
+#como ol{list-style:none;margin:clamp(40px,5vw,72px) 0 0;padding:clamp(34px,4vw,56px) 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px clamp(24px,4vw,64px);position:relative}
+#como ol::before{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:#fff;box-shadow:0 0 10px 1px #7f9cf0,0 0 34px 5px rgba(63,102,212,.6);transform:scaleX(0);transform-origin:0 0;transition:transform 1.2s cubic-bezier(.22,1,.36,1) .15s}
+#como.ver ol::before{transform:none}
+#como li>b{display:block;font:300 clamp(60px,7.4vw,112px)/.9 Outfit,Manrope,sans-serif;letter-spacing:-.03em}#como li>b i{font-style:normal;color:var(--barra)}
+#como li h3{margin-top:24px}#como li p{color:var(--gris);margin-top:8px;max-width:32ch}
+#como li:nth-child(2){transition-delay:.12s}#como li:nth-child(3){transition-delay:.24s}
+
+/* Llamada final y preguntas */
+#final{padding-bottom:0}
+#final h2{font-size:clamp(46px,10.6vw,168px);line-height:.95;letter-spacing:-.035em!important;max-width:none;margin-left:-.04em}
+#final .cta{margin-top:clamp(32px,4vw,56px);min-height:60px;padding:0 34px}
+#dudas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px 60px}
+details{border-top:1px solid #2b3244}details:last-child{border-bottom:1px solid #2b3244}
+summary{list-style:none;cursor:pointer;padding:20px 40px 20px 0;position:relative}summary::-webkit-details-marker{display:none}
+summary::before,summary::after{content:"";position:absolute;right:6px;top:50%;width:18px;height:2px;background:#fff;transition:transform .3s}summary::after{transform:rotate(90deg)}[open]>summary::after{transform:none}
+details p{color:var(--gris);padding:0 40px 24px 0;max-width:60ch}
+
+@media(max-width:800px){
+ .lugar,#dudas{grid-template-columns:minmax(0,1fr)}
+ .datos{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #como ol{grid-template-columns:minmax(0,1fr);padding:6px 0 6px 28px}
+ #como ol::before{width:2px;height:100%;transform:scaleY(0)}
+}

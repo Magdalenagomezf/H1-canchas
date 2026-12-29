@@ -25,39 +25,11 @@
 .fa #ir{position:relative;min-height:64px;padding:0 26px 0 62px;font-size:22px;font-weight:600;font-stretch:112%;letter-spacing:-.01em;isolation:isolate;transition:padding .45s cubic-bezier(.2,.8,.2,1)}
 .fa #ir::before,.fa #ir::after{content:"";position:absolute;z-index:-1;top:9px;bottom:9px;left:14px;width:12px;background:#7587B2;transition:.45s cubic-bezier(.2,.8,.2,1)}.fa #ir::after{left:34px;background:#fff}
 .fa #ir:hover{padding:0 44px}.fa #ir:hover::before{top:0;bottom:0;left:0;width:100%;background:var(--marino)}.fa #ir:hover::after{top:0;bottom:0;left:0;width:5px}
-/* ---------- Hacia abajo ---------- */
-main section{padding:clamp(80px,11vw,170px) var(--borde) 0}
-main h2{font-size:clamp(30px,3.9vw,58px);font-weight:500;font-stretch:112%;max-width:17em}
-.lead{color:var(--gris);font-size:19px;max-width:52ch;margin-top:18px}
-#paneles{display:flex;gap:6px;height:min(72svh,640px);margin-top:44px}
-#paneles article{flex:1;position:relative;overflow:hidden;transition:flex .7s cubic-bezier(.2,.8,.2,1);cursor:pointer;background:#0a0f1e}
-#paneles article.ab{flex:4.4}
-#paneles i{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(.5) brightness(.5);transition:filter .6s}#paneles .ab i{filter:brightness(.82)}
-#paneles article::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.86));pointer-events:none}
-#paneles h3{position:absolute;z-index:2;left:20px;bottom:20px;font-size:24px;font-weight:600;font-stretch:110%;white-space:nowrap;transform-origin:0 100%;transform:rotate(-90deg) translate(0,100%);transition:transform .55s cubic-bezier(.2,.8,.2,1)}
-#paneles .ab h3{transform:translateY(-92px) scale(1.7)}
-#paneles div{position:absolute;z-index:2;left:20px;right:20px;bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;opacity:0;visibility:hidden;transition:opacity .3s}#paneles .ab div{opacity:1;visibility:visible;transition-delay:.25s}
-#paneles p{font-size:17px;line-height:1.4;max-width:34ch}
-#paneles div button{flex:none;min-height:46px;font-weight:600;font-size:17px;border-bottom:2px solid #fff}#paneles div button:hover{border-color:var(--barra);color:#cfd9f5}
-#como{background:var(--marino);margin-top:clamp(80px,11vw,170px);padding-bottom:clamp(70px,9vw,130px)}
-main #como{padding-top:clamp(70px,9vw,130px)}
-#como ol{list-style:none;margin:54px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px clamp(24px,4vw,72px)}
-#como li{border-top:2px solid #fff;padding-top:18px}#como li h3{font-size:25px;font-weight:600;font-stretch:108%;line-height:1.15;margin-bottom:10px}#como li p{color:#d5dcef;font-size:17px}
-.galeria{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin-top:50px}
-.galeria img{width:100%;height:100%;object-fit:cover;display:block}.galeria img:nth-child(1){grid-column:1/9;aspect-ratio:16/9}.galeria img:nth-child(2){grid-column:9/13}
-.galeria ul{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;padding-top:26px}.galeria li b{display:block;font-size:20px;font-weight:600}.galeria li{color:var(--gris);font-size:16px}.galeria li b{color:#fff}
-#dudas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:30px 60px;padding-bottom:clamp(60px,8vw,120px)}
-details{border-top:1px solid #2b3244}details:last-child{border-bottom:1px solid #2b3244}
-summary{list-style:none;cursor:pointer;padding:20px 40px 20px 0;font-size:20px;font-weight:500;position:relative}summary::-webkit-details-marker{display:none}
-summary::before,summary::after{content:"";position:absolute;right:6px;top:50%;width:18px;height:2px;background:#fff;transition:transform .3s}summary::after{transform:rotate(90deg)}[open]>summary::after{transform:none}
-details p{color:var(--gris);font-size:17px;padding:0 40px 24px 0;max-width:60ch}
-.pie{border-top:1px solid #1c2233}
 @media(max-width:800px){
  .fa .ui,.fc .ui{flex-direction:column;align-items:stretch;gap:8px;padding-bottom:16px}.fa #lista,.fc #lista{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.fa #lista button,.fc #lista button{flex:none;font-size:17px}
  .fa #ir{align-self:flex-start;margin-left:-14px;font-size:20px}.fc .nom{font-size:min(16vw,82px)}.fc #ir{width:100%;font-size:20px}
  .fb #lista{flex-direction:column;height:auto}.fb #lista>div{flex:none!important;height:44px;transition:height .5s cubic-bezier(.2,.8,.2,1),background .3s}.fb #lista .sel{height:96px}.fb #lista .d{align-items:center;padding:0 0 0 var(--borde);font-size:17px}.fb #lista .d span{transform-origin:0 50%}.fb #lista .sel .d span{transform:scale(2)}.fb #lista .v{width:118px;padding:12px;font-size:16px}
- #paneles{flex-direction:column;height:auto}#paneles article{flex:none!important;height:70px;transition:height .6s cubic-bezier(.2,.8,.2,1)}#paneles article.ab{height:400px}#paneles h3{transform:none;bottom:18px}#paneles .ab h3{transform:translateY(-116px) scale(1.5)}#paneles div{flex-direction:column;align-items:flex-start;gap:4px}
- #como ol{grid-template-columns:minmax(0,1fr);gap:30px;margin-top:36px}.galeria img:nth-child(n){grid-column:1/-1;aspect-ratio:16/10}.galeria ul{grid-template-columns:repeat(2,minmax(0,1fr))}#dudas{grid-template-columns:minmax(0,1fr)}summary{font-size:18px}}
+ }
 
 /* ---------- Club de noche ---------- */
 #hero::before{content:"";position:absolute;inset:0 0 auto;height:130px;z-index:4;background:linear-gradient(rgba(0,0,0,.82),transparent);pointer-events:none}
@@ -82,11 +54,10 @@ details p{color:var(--gris);font-size:17px;padding:0 40px 24px 0;max-width:60ch}
 .fa #sel .si .v{opacity:1;visibility:visible;transform:none;transition-delay:.3s,.3s,0s}
 #sel .v::before,#sel .v::after{content:"";position:absolute;z-index:-1;top:9px;bottom:9px;left:14px;width:12px;background:#7587B2;transition:.45s cubic-bezier(.2,.8,.2,1)}#sel .v::after{left:34px;background:#fff}
 #sel .v:hover{padding:0 44px}#sel .v:hover::before{top:0;bottom:0;left:0;width:100%;background:var(--marino)}#sel .v:hover::after{top:0;bottom:0;left:0;width:5px}
-#paneles{height:min(68svh,560px)}#paneles article.ab{flex:2.2}
 #taller{position:absolute;z-index:6;inset:auto 0 0;background:#fff;color:#000;padding:16px var(--borde);display:none;gap:12px 24px;align-items:center;flex-wrap:wrap}
 #taller p{flex:1 1 280px;font-size:16px;line-height:1.35}#taller button{min-height:46px;padding:0 16px;background:#e3e7f1;font-weight:500}#taller button:hover{background:var(--marino);color:#fff}#taller button:disabled{opacity:.45;pointer-events:none}
 .arma .ui,.arma main,.arma footer,.arma .nav div,.arma #hero::after,.arma #rayo{display:none!important}.arma #taller{display:flex}.arma #marcas button{pointer-events:none;width:auto;padding:0 12px;height:38px;font-size:15px}.arma #marcas .choca{background:#c8202f;color:#fff}
-@media(max-width:800px){#nombre{font-size:min(11.4vw,54px)}#sel{flex-direction:column;gap:0}#sel>div{flex:none!important;height:78px;transition:height .55s cubic-bezier(.2,.8,.2,1)}#sel .si{height:150px}#sel .n{padding-top:13px}#sel .n b{font-size:27px}#sel .n span{font-size:16px;margin-top:3px}.fa #sel .v{right:auto;left:-14px;top:auto;bottom:10px;min-height:56px;font-size:20px}#paneles article.ab{height:380px}#paneles article{height:110px}#taller button{flex:1 1 40%}#marcas button{font-size:13px!important}}
+@media(max-width:800px){#nombre{font-size:min(11.4vw,54px)}#sel{flex-direction:column;gap:0}#sel>div{flex:none!important;height:78px;transition:height .55s cubic-bezier(.2,.8,.2,1)}#sel .si{height:150px}#sel .n{padding-top:13px}#sel .n b{font-size:27px}#sel .n span{font-size:16px;margin-top:3px}.fa #sel .v{right:auto;left:-14px;top:auto;bottom:10px;min-height:56px;font-size:20px}#taller button{flex:1 1 40%}#marcas button{font-size:13px!important}}
 
 @media(max-width:800px){.fa .ui{padding-bottom:14px}}
 /* "Ver disponibilidad": texto con una sola línea que se enciende */
@@ -94,33 +65,29 @@ details p{color:var(--gris);font-size:17px;padding:0 40px 24px 0;max-width:60ch}
 .fa #sel .v,.fa #sel .v:hover{padding:0;min-height:52px}
 #sel .v::after,#sel .v:hover::after{inset:auto 0 6px;width:100%;height:2px;background:#fff;transform-origin:0 0;transition:box-shadow .35s}
 #sel .v:hover::after{box-shadow:0 0 12px 2px #7f9cf0,0 0 40px 6px rgba(63,102,212,.8)}
-/* Lugar para las fotos reales del paseo */
-.fotos{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;height:min(72svh,620px);margin-top:44px}
-.fotos div{display:grid;place-items:end start;padding:18px;border:1px solid #2b3244;color:var(--gris)}.fotos div:first-child{grid-row:1/3}
-/* Los tres pasos, sobre negro */
-#como{background:none;margin-top:0;padding-bottom:0}#como li{border-top:1px solid #2b3244}#como li p{color:var(--gris)}
-@media(max-width:800px){.fa #sel .v{left:0}.fotos{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}.fotos div,.fotos div:first-child{grid-row:auto;aspect-ratio:16/10}}
-</style><link rel="stylesheet" href="tipo.css"></head><body class="fa">
+@media(max-width:800px){.fa #sel .v{left:0}}
+</style><link rel="stylesheet" href="tipo.css"><link rel="stylesheet" href="barra.css"><link rel="stylesheet" href="abajo.css"></head><body class="fa">
 <div id="velo"></div>
 <header id="hero"><div id="rayo" aria-hidden="true"><i></i><i></i><b></b></div>
-<nav class="nav" aria-label="Principal"><a href="#hero" data-logo></a><div><a class="txt" href="#paseo">El paseo</a><a class="txt" href="#ubicacion">Ubicación</a><a href="#hero">Ingresar</a></div></nav>
+<nav class="nav" aria-label="Principal"><a href="#hero" data-logo></a><div><a class="txt" href="#paseo">El paseo</a><a class="txt" href="#ubicacion">Ubicación</a><a href="#hero">Ingresar</a><a class="cta" href="#hero">Reservar</a></div></nav>
 <canvas id="gl" aria-label="El club de noche, visto desde arriba"></canvas><div class="capa" id="marcas"></div>
 <div class="ui"><h1 id="nombre">Reservá tu turno</h1><div id="sel" role="group" aria-label="Elegí qué reservar"></div></div>
 <div id="taller"><p id="tt"></p><button id="gi">Girar</button><button id="cp">Copiar distribución</button><button id="re">Empezar de nuevo</button></div></header>
 <main>
-<section id="paseo"><h2>Paseo H1</h2>
-<div class="fotos"><div><span>Foto del pasillo de locales</span></div><div><span>Foto de un local</span></div><div><span>Foto de noche</span></div></div></section>
-<section id="como"><h2>Reservás en tres pasos</h2><ol>
-<li><h3>1. Elegís el espacio</h3><p>Una cancha de pádel o un quincho.</p></li>
-<li><h3>2. Elegís día y hora</h3><p>Ves en el momento los que están libres.</p></li>
-<li><h3>3. Pagás la seña</h3><p>Con Mercado Pago. El resto lo pagás en el club, el día que venís.</p></li></ol></section>
+<section id="paseo" aria-labelledby="t-paseo"><div class="lugar"><div class="sube"><h2 id="t-paseo">Paseo H1</h2><p>Un espacio pensado para que el partido no termine en la cancha</p></div>
+<div class="pasa"><div class="marco"><img src="img/lugar1.jpg" alt="Ingreso al paseo al atardecer, con árboles iluminados"><img src="img/lugar2.jpg" alt="Estacionamiento y locales del paseo al atardecer"><img src="img/lugar3.jpg" alt="Pasillo entre los locales y el estacionamiento, de noche"></div>
+<div class="tiempos"><button aria-label="Ver la foto 1" aria-current="true"><i></i></button><button aria-label="Ver la foto 2"><i></i></button><button aria-label="Ver la foto 3"><i></i></button></div></div></div>
+<ul class="datos sube"><li><b>04</b><span>Canchas de pádel</span></li><li><b>02</b><span>Quinchos</span></li><li><b>12—24</b><span>Horas, todos los días</span></li></ul>
+<ul class="tiene sube"><li>Estacionamiento</li><li>Zona comercial</li><li>Canchas iluminadas</li><li>Quinchos con parrilla</li></ul></section>
+<section id="como"><h2>Cómo reservar</h2><ol>
+<li class="sube"><b aria-hidden="true">01<i>/</i></b><h3>Elegí el espacio</h3><p>Pádel o quincho: el que mejor se adapte a tu plan.</p></li>
+<li class="sube"><b aria-hidden="true">02<i>/</i></b><h3>Elegí fecha y turno</h3><p>Mirá la disponibilidad en tiempo real y tomá tu horario.</p></li>
+<li class="sube"><b aria-hidden="true">03<i>/</i></b><h3>Pagá con Mercado Pago</h3><p>Señá tu turno online y recibí la confirmación al instante.</p></li></ol></section>
+<section id="final"><div class="sube"><h2>Reservá tu turno</h2><a class="cta" href="#hero" data-fl>Reservar turno</a></div></section>
 <section id="dudas"><h2>Antes de reservar</h2><div>
 <details open><summary>¿Cuánto pago al reservar?</summary><p>Una seña, con Mercado Pago. El resto lo pagás en el club, el día que venís.</p></details>
 <details><summary>¿Alquilan paletas?</summary><p>Sí. También vendemos pelotas.</p></details>
-<details><summary>¿Se puede jugar de noche?</summary><p>Sí, las canchas tienen luces. El último turno empieza a las 23.</p></details>
-<details><summary>¿Hay algo para comer o tomar?</summary><p>Sí, en el paseo hay una cafetería que también abre a la noche.</p></details>
-<details><summary>¿Hay dónde estacionar?</summary><p>Sí, el complejo tiene estacionamiento.</p></details>
 <details><summary>¿Puedo reservar un quincho sin jugar?</summary><p>Sí, se reserva aparte.</p></details></div></section>
 </main><footer data-pie></footer>
 <script src="comun.js"></script><script src="plano.js"></script>
-<script src="club.js"></script><script src="escena.js"></script></body></html>
+<script src="abajo.js"></script><script src="club.js"></script><script src="escena.js"></script></body></html>

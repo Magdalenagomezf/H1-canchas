@@ -160,7 +160,8 @@ D6 decidido (2026-11-09): las dos cosas, lo legal y lo técnico. Checklist armad
 - [ ] Fotos faltantes (hero, "El complejo", padbol y beach vóley).
 - [ ] Datos reales en `content.ts`: WhatsApp, link de Google Maps, dirección y cantidades.
 - [ ] Reescribir `README.md` (hoy desactualizado).
-- [ ] Borrar o rehacer `DESIGN-SYSTEM.md` (describe el diseño anterior) y borrar `frontend/README.md` (plantilla de Vite).
+- [x] Rehacer `DESIGN-SYSTEM.md` con el diseño nuevo de Club H1 (2026-12-29). El plan del rediseño está en `docs/rediseno/LEEME.md`.
+- [ ] Borrar `frontend/README.md` (plantilla de Vite).
 
 ### E18. Monitoreo de PROD y dominio propio
 - [ ] **Dominio propio** (p. ej. `h1canchas.com.ar`), **pendiente de D12** (2026-11-16: el cliente todavía no lo compra). Cuando exista: verificarlo en Resend, cambiar `EMAIL_FROM` y cargar `RESEND_API_KEY` en PROD. Lo necesitan Resend (dominio verificado, para no caer en spam), Google Cloud (origen autorizado) y Mercado Pago (webhook y URLs de vuelta). Con dominio propio, cambiar de servidor no obliga a cambiar esas URLs.

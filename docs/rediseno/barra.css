@@ -1,8 +1,8 @@
 /* Piezas de la web actual con los colores nuevos: menú fijo, botones y pie */
 /* Menú: transparente sobre el 3D, negro al bajar */
 .nav{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px var(--borde);transition:background .5s,padding .35s cubic-bezier(.2,.8,.2,1)}
-.nav img{width:60px;height:60px;display:block;transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
-.nav.baja{background:#05070d;padding-block:10px;pointer-events:auto}.nav.baja img{width:46px;height:46px}
+.nav img{width:104px;height:66px;margin-left:-13px;display:block;transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
+.nav.baja{background:#000;padding-block:7px;pointer-events:auto}.nav.baja img{width:84px;height:53px;margin-left:-11px}
 .nav div{display:flex;gap:clamp(18px,2.6vw,38px);align-items:center}
 .nav a:not(.cta):not([data-logo]){text-decoration:none;font-size:15px;font-weight:500;padding:12px 0;color:#d5dbe8;transition:color .3s}.nav a:not(.cta):hover{color:#fff}
 .nav .cta{min-height:44px;padding:0 24px;font-size:15px}
@@ -16,12 +16,10 @@
 /* Texto con una línea que crece desde la izquierda */
 .linea{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 calc(100% - 9px)/0 1px no-repeat,linear-gradient(#5a6480,#5a6480) 0 calc(100% - 9px)/100% 1px no-repeat;transition:background-size .45s cubic-bezier(.2,.8,.2,1)}.linea:hover{background-size:100% 1px,100% 1px}
 
-/* Pie: ubicación, contacto y horarios */
-.pie{position:relative;background:#05070d;padding:clamp(56px,7vw,104px) var(--borde) 34px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.8fr);gap:44px 32px}
-.pie::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:#fff;box-shadow:0 0 10px 1px #7f9cf0,0 0 34px 5px rgba(63,102,212,.6)}
-.pie img{display:block;width:clamp(200px,17vw,230px);height:auto;margin:-10px 0 0 -12px}
-.pie h2{font:500 15px/1.4 Manrope,Arial,sans-serif;letter-spacing:0;color:var(--gris);margin-bottom:16px}
-.pie p{font-size:19px;line-height:1.45}.pie .linea{margin-top:10px}
-.pie .nota{grid-column:1/-1;font-size:14px;color:var(--gris);border-top:1px solid #262b38;padding-top:20px;margin-top:clamp(12px,3vw,44px)}
-@media(max-width:900px){.pie{grid-template-columns:repeat(2,minmax(0,1fr))}.pie>div:first-child{grid-column:1/-1}}
-@media(max-width:700px){.nav .txt{display:none}.pie{grid-template-columns:minmax(0,1fr)}}
+/* Pie: el logo encendido, dónde y cuándo, y dos acciones */
+.pie{background:#000;padding:clamp(24px,3vw,48px) var(--borde) 30px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:40px clamp(40px,8vw,140px)}
+.pie>img{display:block;width:clamp(230px,23vw,330px);height:auto;margin-left:-26px}
+.pie p{font:300 clamp(24px,2.5vw,38px)/1.25 Outfit,Manrope,sans-serif;letter-spacing:-.01em}.pie p span{color:var(--gris)}
+.pie .acciones{display:flex;flex-wrap:wrap;align-items:center;gap:14px 32px;margin-top:clamp(24px,2.4vw,36px)}
+.pie .nota{grid-column:1/-1;font:400 14px/1.5 Manrope,Arial,sans-serif;letter-spacing:0;color:#79839b;margin-top:clamp(20px,4vw,60px)}
+@media(max-width:700px){.nav .txt{display:none}.pie{grid-template-columns:minmax(0,1fr)}.pie>img{width:220px;margin-left:-22px}}

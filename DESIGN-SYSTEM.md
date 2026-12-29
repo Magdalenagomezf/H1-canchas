@@ -8,7 +8,7 @@ El club visto desde arriba, de noche y en 3D, con gente jugando. Es lo único ll
 
 ## Marca
 - El sitio de reservas es **Club H1**. **Paseo H1** es la marca de los locales.
-- En el menú va el icono de Club H1, tal cual está en el zip del logo. El logo completo va en el pie, de 200 px de ancho o más.
+- Sobre negro, en el menú y en el pie, el logo lleva una luz en el borde para que se lea el azul marino. El dibujo y los colores no cambian. El logo completo va en el pie, de 200 px de ancho o más.
 - Ubicación: Fray Mamerto Esquiú, Catamarca.
 
 ## Colores
@@ -44,7 +44,7 @@ Sin dorado y sin verde en la interfaz. Degradados solo para oscurecer detrás de
 - Foco de teclado visible: borde blanco de 2 px.
 
 ## Pantallas
-**Portada `/`:** un rayo de luz abre la página y aparece el club completo. Al tocar "Pádel" la cámara se acerca a todas las canchas juntas; al tocar "Quinchos", al quincho. Recién ahí aparece "Ver disponibilidad". Tocar de nuevo lo elegido, tocar el piso o Escape vuelve a la vista general. Más abajo: Paseo H1 sobre blanco (la única sección clara), cómo reservar, "Reservá tu turno" en grande, pocas preguntas y el pie con ubicación, contacto y horarios.
+**Portada `/`:** un rayo de luz abre la página y aparece el club completo. Al tocar "Pádel" la cámara se acerca a todas las canchas juntas; al tocar "Quinchos", al quincho. Recién ahí aparece "Ver disponibilidad". Tocar de nuevo lo elegido, tocar el piso o Escape vuelve a la vista general. Más abajo: Paseo H1 sobre blanco (la única sección clara), cómo reservar, "Reservá tu turno" en grande, pocas preguntas y un pie corto. Sin líneas entre secciones.
 
 **Horarios:** el espacio en 3D y el selector al costado (abajo en celular), para elegir día y horario. Elegir una hora mueve la pelota.
 

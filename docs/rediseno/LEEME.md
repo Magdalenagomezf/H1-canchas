@@ -29,6 +29,7 @@ El prototipo ya los muestra.
 - "Ver disponibilidad" con una sola línea, en lugar de "Ver horarios" con dos barras.
 - Sin "Con paredes de vidrio", sin la sección de pádel y quinchos y sin la del paseo comercial. En su lugar va "Paseo H1", con recuadros que esperan las fotos reales de los locales.
 - Tres pasos sobre negro y preguntas nuevas (a revisar).
+- Días: siete a la vista desde hoy, en un solo renglón. Una flecha pasa a los siete siguientes (hoy se reserva hasta 14 días) y vuelve.
 - Horarios: solo día y horario, sin "Por día" ni "Semana completa". Sin "Volver al club": se vuelve con el logo.
 - Al reservar, el mismo panel muestra el turno elegido, sin ventana encima.
 

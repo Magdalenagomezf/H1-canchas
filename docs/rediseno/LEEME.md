@@ -17,15 +17,37 @@ Para verlo, desde la raíz del repo: `npx serve docs/rediseno` (necesita interne
 | `img/` | Fotos, también para cuando no hay 3D |
 
 ## Qué está aprobado y qué no
-- **Aprobado:** portada, recorrido, colores y tipografía. Respetar.
-- **Por rediseñar:** la interfaz de `canchas.html`. El recorrido y las dos vistas sirven, pero el botón blanco "Reservar turno" y las cajas de los horarios no convencen. Tienen que hacer juego con la portada: líneas finas, línea de luz en lo elegido y el botón de dos barras de "Ver horarios".
+- **Aprobado:** colores, tipografía y la idea de la portada (club de noche en 3D y su recorrido), con los cambios de la sección siguiente.
+- **Por rediseñar:** la interfaz de `canchas.html`. El botón blanco "Reservar turno" y las cajas de los horarios no convencen. Tienen que hacer juego con la portada: líneas finas y línea de luz en lo elegido.
+
+## Cambios pedidos después del prototipo (29/12/2026)
+Pisan lo que muestran los HTML de esta carpeta hasta que se actualicen.
+
+**General**
+- Logo: el del icono del zip `Logos H1 - Opcion 1 Outfit.zip` (carpeta `Club H1/3 Icono`), tal cual está. A confirmar cuál de los dos archivos.
+
+**Portada**
+- "Pádel" escrito en grande sobre el piso choca con "Reservá tu turno": hay que resolverlo.
+- "Quinchos" se escribe una sola vez en la escena, no una por quincho.
+- Distribución del club visto desde arriba (a confirmar con un dibujo): cuatro canchas en vertical, una al lado de la otra; debajo, pasando un pasillo, los quinchos en vertical; a la derecha, a la altura de los quinchos, dos filas de locales enfrentadas que forman un pasillo hacia los quinchos y el pádel.
+- "Ver horarios" pasa a "Ver disponibilidad", sin las dos barras.
+- Sacar "Con paredes de vidrio".
+- Sacar la sección "Canchas de pádel y quinchos". En su lugar puede ir el paseo y sus locales, con fotos reales que todavía hay que sacar.
+- "Reservás en tres pasos": sin el fondo azul.
+- Sacar "Las canchas están dentro de un paseo comercial" y lo que sigue debajo.
+- Revisar las preguntas frecuentes.
+
+**Horarios**
+- Sacar "Por día" y "Semana completa": queda solo la elección de día y horario.
+- El botón "Volver al club" no convence.
+- Rehacer el cuadro blanco que aparece al tocar "Reservar turno".
 
 ## Disponibilidad y reserva: el cambio de fondo
 Hoy se reserva un `space_id` con un `slot_id`. En el diseño nuevo la persona elige **tipo de espacio, día y hora**, y el sistema asigna cuál.
 
 - Un horario está libre si queda al menos un espacio activo de ese tipo sin reserva en esa fecha y hora.
 - Los turnos se agrupan por hora de inicio y fin, no por `slot_id`: cada espacio tiene los suyos.
-- Propuesta: un endpoint que devuelva la disponibilidad por tipo para un rango de días (sirve también para la semana) y que `POST /bookings` acepte tipo + horario además del `space_id` actual. La asignación va en el backend. Si el espacio elegido se ocupa en el momento, se intenta con el siguiente; si no queda ninguno, `ErrSlotNotAvailable`.
+- Propuesta: un endpoint que devuelva la disponibilidad por tipo para un rango de días y que `POST /bookings` acepte tipo + horario además del `space_id` actual. La asignación va en el backend. Si el espacio elegido se ocupa en el momento, se intenta con el siguiente; si no queda ninguno, `ErrSlotNotAvailable`.
 - El índice único `unique_active_booking` sigue siendo la garantía final. En Postgres, una violación aborta la transacción: cada reintento necesita su savepoint o una transacción nueva.
 - La respuesta pública no tiene que decir cuántos espacios quedan.
 - El precio es único por tipo de espacio (decidido el 29/12/2026).

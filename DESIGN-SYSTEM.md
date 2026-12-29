@@ -8,7 +8,7 @@ El club visto desde arriba, de noche y en 3D, con gente jugando. Es lo único ll
 
 ## Marca
 - El sitio de reservas es **Club H1**. **Paseo H1** es la marca de los locales.
-- En el menú va solo el H1 con la pelota: H y 1 en blanco, barras celestes. El logo completo va en el pie, de 200 px de ancho o más.
+- En el menú va el icono de Club H1, tal cual está en el zip del logo. El logo completo va en el pie, de 200 px de ancho o más.
 - Ubicación: Fray Mamerto Esquiú, Catamarca.
 
 ## Colores
@@ -17,7 +17,7 @@ El club visto desde arriba, de noche y en 3D, con gente jugando. Es lo único ll
 | `night` | `#04060C` | Fondo de la escena 3D |
 | `black` | `#000000` | Fondo de página y paneles |
 | `navy` | `#1B2E5A` | Azul de marca, superficies destacadas |
-| `bar` | `#7587B2` | Celeste de las barras, turnos libres en la semana |
+| `bar` | `#7587B2` | Celeste de las barras |
 | `accent` | `#3F66D4` | Luz azul y botones al pasar el mouse |
 | `slot` | `#1A2132` | Turno libre |
 | `line` | `#2B3244` | Líneas y bordes |
@@ -41,9 +41,9 @@ Sin dorado y sin verde en la interfaz. Degradados solo para oscurecer detrás de
 - Foco de teclado visible: borde blanco de 2 px.
 
 ## Pantallas
-**Portada `/`:** un rayo de luz abre la página y aparece el club completo. Al tocar "Pádel" la cámara se acerca a todas las canchas juntas; al tocar "Quinchos", al quincho. Recién ahí aparece "Ver horarios". Tocar de nuevo lo elegido, tocar el piso o Escape vuelve a la vista general. Más abajo: espacios, tres pasos, el complejo, preguntas y pie.
+**Portada `/`:** un rayo de luz abre la página y aparece el club completo. Al tocar "Pádel" la cámara se acerca a todas las canchas juntas; al tocar "Quinchos", al quincho. Recién ahí aparece "Ver disponibilidad". Tocar de nuevo lo elegido, tocar el piso o Escape vuelve a la vista general. Más abajo: el paseo y sus locales, tres pasos, preguntas y pie.
 
-**Horarios:** el espacio en 3D y el selector al costado (abajo en celular), con vista "Por día" y "Semana completa". Elegir una hora mueve la pelota.
+**Horarios:** el espacio en 3D y el selector al costado (abajo en celular), para elegir día y horario. Elegir una hora mueve la pelota.
 
 **Resto (login, Mis reservas, perfil, pago, panel):** mismos colores, letra y botones, sin 3D.
 

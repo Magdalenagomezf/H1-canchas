@@ -88,6 +88,7 @@ Archivos: `Logos H1 - Opcion 1 Outfit.zip`. Usar siempre el SVG; no escribir "Cl
 - **Menú y pestaña:** `3 Icono/club-h1-perfil-instagram.svg`, tal cual está, con su fondo blanco.
 - **Pie de página:** logo completo en blanco (`4 Un solo color/club-h1-un-color-blanco.svg`), de 200px de ancho o más.
 - **No usar `club-h1-fondo-negro.svg` en chico sobre la página oscura:** el azul marino casi no contrasta con el fondo.
+
 ## Para terminar
 
 - `npm run build` sin errores y revisar en celular (375px) que ningún título se corte.

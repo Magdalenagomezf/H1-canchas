@@ -8,7 +8,7 @@ El club visto desde arriba, de noche y en 3D, con gente jugando. Es lo único ll
 
 ## Marca
 - El sitio de reservas es **Club H1**. **Paseo H1** es la marca de los locales.
-- Sobre negro, en el menú y en el pie, el logo lleva una luz en el borde para que se lea el azul marino. El dibujo y los colores no cambian. El logo completo va en el pie, de 200 px de ancho o más.
+- En el menú, sobre negro, va el icono sin cuadro blanco y en un azul más luminoso (a prueba). El logo completo va en el pie, tal cual está en el zip, de 200 px de ancho o más.
 - Ubicación: Fray Mamerto Esquiú, Catamarca.
 
 ## Colores

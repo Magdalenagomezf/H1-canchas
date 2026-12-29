@@ -1,8 +1,8 @@
 /* Piezas de la web actual con los colores nuevos: menú fijo, botones y pie */
 /* Menú: transparente sobre el 3D, negro al bajar */
 .nav{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px var(--borde);transition:background .5s,padding .35s cubic-bezier(.2,.8,.2,1)}
-.nav img{width:104px;height:66px;margin-left:-13px;display:block;transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
-.nav.baja{background:#000;padding-block:7px;pointer-events:auto}.nav.baja img{width:84px;height:53px;margin-left:-11px}
+.nav img{width:83px;height:44px;display:block;transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
+.nav.baja{background:#000;padding-block:11px;pointer-events:auto}.nav.baja img{width:68px;height:36px}
 .nav div{display:flex;gap:clamp(18px,2.6vw,38px);align-items:center}
 .nav a:not(.cta):not([data-logo]){text-decoration:none;font-size:15px;font-weight:500;padding:12px 0;color:#d5dbe8;transition:color .3s}.nav a:not(.cta):hover{color:#fff}
 .nav .cta{min-height:44px;padding:0 24px;font-size:15px}

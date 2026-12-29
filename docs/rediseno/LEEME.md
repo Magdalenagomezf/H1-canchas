@@ -23,9 +23,9 @@ Para verlo, desde la raíz del repo: `npx serve docs/rediseno` (necesita interne
 ## Cambios pedidos después del prototipo (29/12/2026)
 El prototipo ya los muestra.
 
-- **Logo encendido:** sobre negro, el menú usa `img/club-h1-icono-luz.svg` y el pie `img/club-h1-pie-luz.svg`: el dibujo y los colores originales, sin el cuadro blanco, con una luz en el borde para que se lea el azul. En la pestaña va `img/club-h1-icono.svg` (H y 1 en azul, barras claras y pelota, sobre blanco), que es `club-h1-perfil-instagram.svg` del zip `Logos H1 - Opcion 1 Outfit.zip`.
+- **Logo:** el menú usa `img/menu-azul.svg`, el mismo dibujo sin cuadro blanco y con un azul más luminoso (`#4A74E8`, barras `#B9C6E8`) para que se lea sobre negro; a prueba. El pie usa `img/club-h1-fondo-negro.svg`, tal cual está en el zip. En la pestaña va `img/club-h1-icono.svg` (H y 1 en azul, barras claras y pelota, sobre blanco), que es `club-h1-perfil-instagram.svg` del zip `Logos H1 - Opcion 1 Outfit.zip`.
 - **Distribución del club, confirmada:** cuatro canchas en vertical, una al lado de la otra; cruzando un pasillo, los quinchos en vertical; desde la última cancha hacia la derecha, a la altura de los quinchos, dos filas de locales enfrentadas que forman un pasillo.
-- "Pádel" y "Quinchos" se escriben una sola vez cada uno, más chicos y lejos del título.
+- Sin palabras escritas sobre el piso del 3D: "Pádel" y "Quinchos" están solo en las opciones de abajo.
 - "Ver disponibilidad" con una sola línea, en lugar de "Ver horarios" con dos barras.
 - Sin "Con paredes de vidrio", sin la sección de pádel y quinchos y sin la del paseo comercial. En su lugar va "Paseo H1".
 - **Al bajar por la portada se retoma la web actual** (`abajo.css`, `abajo.js`, `barra.css`): menú fijo, Paseo H1 con su frase y las fotos que pasan solas (sin barras de avance), una fila con lo que tiene el club, cómo reservar sobre negro, "Reservá tu turno" en grande, tres preguntas y un pie corto: logo, lugar y horario en dos renglones, WhatsApp y cómo llegar. Sin líneas que dividan las secciones.

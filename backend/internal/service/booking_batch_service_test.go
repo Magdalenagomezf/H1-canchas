@@ -17,6 +17,10 @@ type mockBookingBatchRepo struct {
 	updateStatusFn   func(ctx context.Context, id int64, status string) error
 	createCalls      int
 	updatedStatus    string
+
+	// what CreateByType got (booking_by_type_test.go)
+	byTypeBatch    *domain.BookingBatch
+	byTypeBookings domain.TypeBatchBookings
 }
 
 func (m *mockBookingBatchRepo) Create(ctx context.Context, b *domain.BookingBatch) (int64, error) {

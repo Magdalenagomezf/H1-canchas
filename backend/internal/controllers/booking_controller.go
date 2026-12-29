@@ -18,6 +18,9 @@ import (
 type bookingServiceI interface {
 	Create(ctx context.Context, customerUserID int64, spaceID, slotID int64, date time.Time) (*domain.Booking, error)
 	CreateManual(ctx context.Context, createdBy int64, spaceID, slotID int64, date time.Time, customerName, customerPhone string) (*domain.Booking, error)
+	CreateByType(ctx context.Context, customerUserID int64, slot domain.TypeSlot, date time.Time) (*domain.Booking, error)
+	CreateManualByType(ctx context.Context, createdBy int64, slot domain.TypeSlot, date time.Time, customerName, customerPhone string) (*domain.Booking, error)
+	GetTypeAvailability(ctx context.Context, spaceType string, date time.Time) (*domain.TypeAvailability, error)
 	GetMyBookings(ctx context.Context, userID int64) ([]domain.BookingDetail, error)
 	GetAll(ctx context.Context, date *time.Time) ([]domain.BookingDetail, error)
 	Cancel(ctx context.Context, bookingID, requesterID int64, requesterRole string) error
@@ -30,6 +33,25 @@ type BookingController struct {
 
 func NewBookingController(bookingService bookingServiceI) *BookingController {
 	return &BookingController{bookingService: bookingService}
+}
+
+// Availability godoc — GET /availability?type=cancha_padel&date=YYYY-MM-DD
+// Public: the times of a type of space on a day, without saying how many
+// spaces are left.
+func (h *BookingController) Availability(c *gin.Context) {
+	dateStr := c.Query("date")
+	date, err := time.Parse("2006-01-02", dateStr)
+	if err != nil {
+		h.handleBookingError(c, service.ErrInvalidBookingDate)
+		return
+	}
+	spaceType := c.Query("type")
+	availability, err := h.bookingService.GetTypeAvailability(c.Request.Context(), spaceType, date)
+	if err != nil {
+		h.handleBookingError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.FromTypeAvailability(spaceType, dateStr, *availability))
 }
 
 // Create godoc — POST /bookings
@@ -53,13 +75,16 @@ func (h *BookingController) Create(c *gin.Context) {
 		return
 	}
 
-	booking, err := h.bookingService.Create(
-		c.Request.Context(),
-		userID,
-		req.SpaceID,
-		req.SlotID,
-		date,
-	)
+	if !checkTarget(c, req.SpaceID, &req.SlotID, true, req.TypeSlotFields) {
+		return
+	}
+
+	var booking *domain.Booking
+	if req.ByType() {
+		booking, err = h.bookingService.CreateByType(c.Request.Context(), userID, req.TypeSlot(), date)
+	} else {
+		booking, err = h.bookingService.Create(c.Request.Context(), userID, req.SpaceID, req.SlotID, date)
+	}
 	if err != nil {
 		h.handleBookingError(c, err)
 		return
@@ -96,15 +121,20 @@ func (h *BookingController) CreateManual(c *gin.Context) {
 		return
 	}
 
-	booking, err := h.bookingService.CreateManual(
-		c.Request.Context(),
-		createdBy,
-		req.SpaceID,
-		req.SlotID,
-		date,
-		req.CustomerName,
-		req.CustomerPhone,
-	)
+	if !checkTarget(c, req.SpaceID, &req.SlotID, true, req.TypeSlotFields) {
+		return
+	}
+
+	var booking *domain.Booking
+	if req.ByType() {
+		booking, err = h.bookingService.CreateManualByType(
+			c.Request.Context(), createdBy, req.TypeSlot(), date, req.CustomerName, req.CustomerPhone,
+		)
+	} else {
+		booking, err = h.bookingService.CreateManual(
+			c.Request.Context(), createdBy, req.SpaceID, req.SlotID, date, req.CustomerName, req.CustomerPhone,
+		)
+	}
 	if err != nil {
 		h.handleBookingError(c, err)
 		return
@@ -233,7 +263,10 @@ func (h *BookingController) handleBookingError(c *gin.Context, err error) {
 		// "code" lets the frontend react without matching on the message.
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error(), "code": "phone_required"})
 
-	case errors.Is(err, service.ErrSlotDoesNotBelong):
+	case errors.Is(err, service.ErrSlotDoesNotBelong),
+		errors.Is(err, service.ErrInvalidSpaceType),
+		errors.Is(err, service.ErrInvalidSlotTime),
+		errors.Is(err, service.ErrTypeSlotNotOffered):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 
 	case errors.Is(err, service.ErrNotFound):

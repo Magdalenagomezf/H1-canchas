@@ -174,6 +174,7 @@ func main() {
 	r.GET("/spaces", spaceController.GetAll)
 	r.GET("/spaces/:id", spaceController.GetByID)
 	r.GET("/spaces/:id/slots", spaceController.GetSlots)
+	r.GET("/availability", bookingCtrl.Availability)
 	// Lo llama Mercado Pago directamente, no puede requerir JWT del front.
 	r.POST("/payments/webhook", paymentCtrl.Webhook)
 

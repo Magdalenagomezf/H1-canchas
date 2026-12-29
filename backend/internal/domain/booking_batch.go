@@ -10,7 +10,7 @@ import "time"
 type BookingBatch struct {
 	ID        int64     `db:"id"`
 	Type      string    `db:"type"`
-	SpaceID   int64     `db:"space_id"`
+	SpaceID   *int64    `db:"space_id"` // nil when the batch targets a type of space (SpaceType)
 	SlotID    *int64    `db:"slot_id"` // nil = todos los turnos activos del espacio (solo maintenance)
 	Weekday   *int      `db:"weekday"` // 0=domingo .. 6=sábado, solo recurring_teacher
 	StartDate time.Time `db:"start_date"`
@@ -19,6 +19,12 @@ type BookingBatch struct {
 	CreatedBy int64     `db:"created_by"`
 	Status    string    `db:"status"`
 	CreatedAt time.Time `db:"created_at"`
+
+	// Batches by type: the system assigns the space of each date.
+	SpaceType *string `db:"space_type"`
+	StartTime *string `db:"start_time"` // "HH:MM:SS"; nil = every slot of the day (only maintenance)
+	EndTime   *string `db:"end_time"`
+	AllSpaces bool    `db:"all_spaces"` // maintenance: block every space of the type instead of one
 }
 
 const (

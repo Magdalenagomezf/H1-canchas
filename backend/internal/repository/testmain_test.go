@@ -84,6 +84,7 @@ func applyMigrations(db *sqlx.DB) error {
 		"013_cash_closes.sql",
 		"014_cash_close_corrections.sql",
 		"015_payment_voids.sql",
+		"016_batches_by_type.sql",
 	}
 
 	for _, f := range files {

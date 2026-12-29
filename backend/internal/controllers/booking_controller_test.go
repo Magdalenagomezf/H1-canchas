@@ -17,6 +17,8 @@ import (
 
 // mockBookingService implements bookingServiceI for controller tests.
 type mockBookingService struct {
+	byType byTypeCall // type_target_test.go
+
 	createFn        func(ctx context.Context, customerUserID int64, spaceID, slotID int64, date time.Time) (*domain.Booking, error)
 	createManualFn  func(ctx context.Context, createdBy int64, spaceID, slotID int64, date time.Time, customerName, customerPhone string) (*domain.Booking, error)
 	getMyBookingsFn func(ctx context.Context, userID int64) ([]domain.BookingDetail, error)

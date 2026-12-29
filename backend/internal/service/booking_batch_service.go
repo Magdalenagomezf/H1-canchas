@@ -9,7 +9,6 @@ import (
 	_ "time/tzdata" // embebe la base de zonas horarias: LoadLocation funciona aunque el host no tenga tzdata instalado (ej. contenedores slim)
 
 	"H1-canchas/internal/domain"
-	"H1-canchas/pkg/phone"
 )
 
 const argentinaTZ = "America/Argentina/Buenos_Aires"
@@ -27,6 +26,7 @@ type BookingBatchRepo interface {
 	GetByID(ctx context.Context, id int64) (*domain.BookingBatch, error)
 	GetAllDetailed(ctx context.Context, batchType *string) ([]domain.BookingBatchDetail, error)
 	UpdateStatus(ctx context.Context, id int64, status string) error
+	CreateByType(ctx context.Context, b *domain.BookingBatch, bookings domain.TypeBatchBookings) (done, skipped []time.Time, err error)
 }
 
 // BookingRepoForBatch es lo que el service necesita de bookings para
@@ -77,19 +77,11 @@ func (s *BookingBatchService) CreateRecurringTeacherBatch(
 	ctx context.Context, createdBy int64, spaceID, slotID int64, weekday int,
 	customerName, customerPhone string, startDate, endDate time.Time, note string,
 ) (*domain.BookingBatch, []time.Time, []time.Time, error) {
-	customerName = strings.TrimSpace(customerName)
-	customerPhone = strings.TrimSpace(customerPhone)
-	if customerName == "" {
-		return nil, nil, nil, ErrNameRequired
-	}
-	if customerPhone == "" {
-		return nil, nil, nil, ErrPhoneRequired
-	}
 	// Normalize once here so an invalid phone fails before the batch row is
 	// created, instead of once per date.
-	customerPhone, err := phone.Normalize(customerPhone)
+	customerName, customerPhone, err := cleanManualCustomer(customerName, customerPhone)
 	if err != nil {
-		return nil, nil, nil, ErrInvalidPhone
+		return nil, nil, nil, err
 	}
 	if weekday < 0 || weekday > 6 {
 		return nil, nil, nil, ErrInvalidWeekday
@@ -106,7 +98,7 @@ func (s *BookingBatchService) CreateRecurringTeacherBatch(
 	wd := weekday
 	batch := &domain.BookingBatch{
 		Type:      domain.BatchTypeRecurringTeacher,
-		SpaceID:   spaceID,
+		SpaceID:   &spaceID,
 		SlotID:    &slotID,
 		Weekday:   &wd,
 		StartDate: startDate,
@@ -152,7 +144,7 @@ func (s *BookingBatchService) CreateMaintenanceBatch(
 
 	batch := &domain.BookingBatch{
 		Type:      domain.BatchTypeMaintenance,
-		SpaceID:   spaceID,
+		SpaceID:   &spaceID,
 		SlotID:    slotID,
 		StartDate: startDate,
 		EndDate:   endDate,

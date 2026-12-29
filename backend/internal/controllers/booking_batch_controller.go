@@ -23,6 +23,14 @@ type bookingBatchServiceI interface {
 		ctx context.Context, createdBy int64, spaceID int64, slotID *int64,
 		startDate, endDate time.Time, reason string,
 	) (*domain.BookingBatch, []time.Time, []time.Time, error)
+	CreateRecurringByType(
+		ctx context.Context, createdBy int64, slot domain.TypeSlot, weekday int,
+		customerName, customerPhone string, startDate, endDate time.Time, note string,
+	) (*domain.BookingBatch, []time.Time, []time.Time, error)
+	CreateMaintenanceByType(
+		ctx context.Context, createdBy int64, slot domain.TypeSlot, allSpaces bool,
+		startDate, endDate time.Time, reason string,
+	) (*domain.BookingBatch, []time.Time, []time.Time, error)
 	CancelBatch(ctx context.Context, batchID int64) error
 	GetAll(ctx context.Context, batchType *string) ([]domain.BookingBatchDetail, error)
 }
@@ -55,6 +63,23 @@ func (h *BookingBatchController) CreateRecurring(c *gin.Context) {
 		return
 	}
 
+	if !checkTarget(c, req.SpaceID, &req.SlotID, true, req.TypeSlotFields) {
+		return
+	}
+
+	if req.ByType() {
+		batch, created, skipped, err := h.batchService.CreateRecurringByType(
+			c.Request.Context(), createdBy, req.TypeSlot(), *req.Weekday,
+			req.CustomerName, req.CustomerPhone, startDate, endDate, req.Note,
+		)
+		if err != nil {
+			h.handleBatchError(c, err)
+			return
+		}
+		c.JSON(http.StatusCreated, toCreateBatchResponse(*batch, 0, nil, created, skipped))
+		return
+	}
+
 	batch, created, skipped, err := h.batchService.CreateRecurringTeacherBatch(
 		c.Request.Context(), createdBy, req.SpaceID, req.SlotID, *req.Weekday,
 		req.CustomerName, req.CustomerPhone, startDate, endDate, req.Note,
@@ -84,6 +109,27 @@ func (h *BookingBatchController) CreateBlock(c *gin.Context) {
 	createdBy := c.GetInt64("user_id")
 	if createdBy <= 0 {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "no autenticado"})
+		return
+	}
+
+	if !checkTarget(c, req.SpaceID, req.SlotID, false, req.TypeSlotFields) {
+		return
+	}
+	if req.ByType() == (req.Scope == "") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload inválido: scope (one o all) va con space_type"})
+		return
+	}
+
+	if req.ByType() {
+		batch, created, skipped, err := h.batchService.CreateMaintenanceByType(
+			c.Request.Context(), createdBy, req.TypeSlot(), req.Scope == dto.BlockScopeAll,
+			startDate, endDate, req.Reason,
+		)
+		if err != nil {
+			h.handleBatchError(c, err)
+			return
+		}
+		c.JSON(http.StatusCreated, toCreateBatchResponse(*batch, 0, nil, created, skipped))
 		return
 	}
 
@@ -169,6 +215,13 @@ func toCreateBatchResponse(batch domain.BookingBatch, spaceID int64, slotID *int
 		Status:    batch.Status,
 		CreatedAt: batch.CreatedAt,
 		Space:     dto.SpaceInfo{ID: spaceID},
+		ByType:    batch.SpaceType != nil,
+		StartTime: batch.StartTime,
+		EndTime:   batch.EndTime,
+		AllSpaces: batch.AllSpaces,
+	}
+	if batch.SpaceType != nil {
+		resp.Space.Type = *batch.SpaceType
 	}
 	if slotID != nil {
 		resp.Slot = &dto.SlotInfo{ID: *slotID}
@@ -191,7 +244,10 @@ func (h *BookingBatchController) handleBatchError(c *gin.Context, err error) {
 		errors.Is(err, service.ErrInvalidDateRange),
 		errors.Is(err, service.ErrDateRangeTooLong),
 		errors.Is(err, service.ErrInvalidBookingDate),
-		errors.Is(err, service.ErrSlotDoesNotBelong):
+		errors.Is(err, service.ErrSlotDoesNotBelong),
+		errors.Is(err, service.ErrInvalidSpaceType),
+		errors.Is(err, service.ErrInvalidSlotTime),
+		errors.Is(err, service.ErrTypeSlotNotOffered):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 
 	case errors.Is(err, service.ErrNotFound), errors.Is(err, service.ErrBatchNotFound):

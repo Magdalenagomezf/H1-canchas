@@ -30,7 +30,7 @@ func tagWithBatch(t *testing.T, bookingID, staffID int64, batchType string) {
 		t.Fatalf("tagWithBatch: booking %v, err %v", booking, err)
 	}
 	batch := &domain.BookingBatch{
-		Type: batchType, SpaceID: booking.SpaceID, SlotID: &booking.SlotID,
+		Type: batchType, SpaceID: &booking.SpaceID, SlotID: &booking.SlotID,
 		StartDate: booking.BookingDate, EndDate: booking.BookingDate,
 		Reason: "test", CreatedBy: staffID, Status: domain.BatchStatusActive,
 	}

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -24,6 +25,11 @@ type BookingRepo interface {
 	GetAllWithDetails(ctx context.Context, userID *int64, date *time.Time) ([]domain.BookingDetail, error)
 	GetByIDWithDetails(ctx context.Context, id int64) (*domain.BookingDetail, error)
 	ExpirePendingBookings(ctx context.Context, spaceID, slotID int64, date time.Time) (int64, error)
+
+	// By type of space, see booking_by_type.go.
+	GetTypePrice(ctx context.Context, spaceType string, startTime, endTime *string) (*float64, error)
+	GetTypeAvailability(ctx context.Context, spaceType string, date time.Time) ([]domain.TypeSlotAvailability, error)
+	CreateInFreeSpace(ctx context.Context, b *domain.Booking, slot domain.TypeSlot) (bool, error)
 }
 
 // SpaceRepoForBooking es lo mínimo que el booking service
@@ -59,6 +65,22 @@ func (s *BookingService) depositAndBalance(totalPrice float64) (deposit, balance
 	return deposit, balance
 }
 
+// checkCustomerCanBook: accounts created with Google may have no phone yet;
+// the venue needs one to reach the customer.
+func (s *BookingService) checkCustomerCanBook(ctx context.Context, userID int64) error {
+	customer, err := s.userRepo.FindByID(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("BookingService.checkCustomerCanBook: %w", err)
+	}
+	if customer == nil {
+		return ErrSessionUserNotFound
+	}
+	if customer.Phone == nil {
+		return ErrProfilePhoneMissing
+	}
+	return nil
+}
+
 // Create crea una reserva para un usuario registrado.
 // HACER MAS ADELANTE= Usa transacción + FOR UPDATE para evitar doble reserva.
 func (s *BookingService) Create(ctx context.Context, customerUserID int64, spaceID, slotID int64, date time.Time) (*domain.Booking, error) {
@@ -66,17 +88,8 @@ func (s *BookingService) Create(ctx context.Context, customerUserID int64, space
 		return nil, ErrInvalidBookingDate
 	}
 
-	// Accounts created with Google may have no phone yet; the venue needs one
-	// to reach the customer.
-	customer, err := s.userRepo.FindByID(ctx, customerUserID)
-	if err != nil {
-		return nil, fmt.Errorf("BookingService.Create: %w", err)
-	}
-	if customer == nil {
-		return nil, ErrSessionUserNotFound
-	}
-	if customer.Phone == nil {
-		return nil, ErrProfilePhoneMissing
+	if err := s.checkCustomerCanBook(ctx, customerUserID); err != nil {
+		return nil, err
 	}
 
 	space, err := s.spaceRepo.GetByID(ctx, spaceID)
@@ -136,6 +149,9 @@ func (s *BookingService) Create(ctx context.Context, customerUserID int64, space
 	}
 
 	id, err := s.repo.Create(ctx, tx, booking)
+	if errors.Is(err, domain.ErrDuplicateBooking) {
+		return nil, ErrSlotNotAvailable
+	}
 	if err != nil {
 		return nil, fmt.Errorf("BookingService.Create: %w", err)
 	}
@@ -152,22 +168,31 @@ func (s *BookingService) Create(ctx context.Context, customerUserID int64, space
 // El cliente puede no tener usuario, solo nombre y teléfono.
 // El teléfono se guarda normalizado (E.164).
 func (s *BookingService) CreateManual(ctx context.Context, createdBy int64, spaceID, slotID int64, date time.Time, customerName, customerPhone string) (*domain.Booking, error) {
-	customerName = strings.TrimSpace(customerName)
-	customerPhone = strings.TrimSpace(customerPhone)
-
-	if customerName == "" {
-		return nil, ErrNameRequired
-	}
-	if customerPhone == "" {
-		return nil, ErrPhoneRequired
-	}
-
-	normalizedPhone, err := phone.Normalize(customerPhone)
+	customerName, customerPhone, err := cleanManualCustomer(customerName, customerPhone)
 	if err != nil {
-		return nil, ErrInvalidPhone
+		return nil, err
 	}
 
-	return s.createManual(ctx, createdBy, spaceID, slotID, date, customerName, normalizedPhone)
+	return s.createManual(ctx, createdBy, spaceID, slotID, date, customerName, customerPhone)
+}
+
+// cleanManualCustomer validates the name and phone staff type for a customer
+// without an account, and returns the phone in E.164.
+func cleanManualCustomer(name, rawPhone string) (string, string, error) {
+	name = strings.TrimSpace(name)
+	rawPhone = strings.TrimSpace(rawPhone)
+
+	if name == "" {
+		return "", "", ErrNameRequired
+	}
+	if rawPhone == "" {
+		return "", "", ErrPhoneRequired
+	}
+	normalized, err := phone.Normalize(rawPhone)
+	if err != nil {
+		return "", "", ErrInvalidPhone
+	}
+	return name, normalized, nil
 }
 
 // createManual inserta la reserva manual. Espera nombre y teléfono ya
@@ -226,6 +251,9 @@ func (s *BookingService) createManual(ctx context.Context, createdBy int64, spac
 	}
 
 	id, err := s.repo.Create(ctx, tx, booking)
+	if errors.Is(err, domain.ErrDuplicateBooking) {
+		return nil, ErrSlotNotAvailable
+	}
 	if err != nil {
 		return nil, fmt.Errorf("BookingService.CreateManual: %w", err)
 	}

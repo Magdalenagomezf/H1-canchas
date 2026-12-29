@@ -8,6 +8,7 @@ import (
 
 	"H1-canchas/internal/domain"
 	"H1-canchas/internal/repository"
+	"H1-canchas/pkg/database"
 )
 
 var padelAt18 = domain.TypeSlot{SpaceType: domain.SpaceTypePadel, StartTime: "18:00:00", EndTime: "19:00:00"}
@@ -236,7 +237,7 @@ func createTypeBatch(t *testing.T, staffID int64, days int, all bool, slot *doma
 	done, skipped, err := repository.NewBookingBatchRepository(testDB).CreateByType(context.Background(), batch,
 		domain.TypeBatchBookings{Dates: dates, CustomerName: "Mantenimiento", CustomerPhone: "-", TotalPrice: 1000, DepositAmount: 150, BalanceAmount: 850})
 	if err != nil {
-		t.Fatalf("CreateByType: %v", err)
+		t.Errorf("CreateByType: %v", err)
 	}
 	return batch, done, skipped
 }
@@ -375,4 +376,56 @@ func TestBookingRepo_Create_DuplicateIsTyped(t *testing.T) {
 	if _, err := repo.Create(context.Background(), tx, newPendingBooking(spaceID, slotID, userID)); err != domain.ErrDuplicateBooking {
 		t.Errorf("err = %v, want ErrDuplicateBooking", err)
 	}
+}
+
+// Two batches over the same dates while customers hold some of them: both must
+// finish. A batch that goes back to an earlier date after booking a later one
+// would wait for the other batch while the other waits for it (deadlock).
+func TestByType_TwoBatchesAtOnceDoNotDeadlock(t *testing.T) {
+	truncateAll(t)
+	staffID := seedUser(t)
+	first := seedTypedSpace(t, domain.SpaceTypePadel, 1000, at18)
+	for range 3 {
+		seedTypedSpace(t, domain.SpaceTypePadel, 1000, at18)
+	}
+	var slotID int64
+	if err := testDB.Get(&slotID, `SELECT id FROM space_slots WHERE space_id = $1`, first); err != nil {
+		t.Fatal(err)
+	}
+
+	// Two customers are booking the first space, on the first and third day.
+	repo := repository.NewBookingRepository(testDB)
+	hold := func(day int) database.Tx {
+		tx, err := repo.BeginTx(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := newPendingBooking(first, slotID, staffID)
+		b.BookingDate = tomorrow().AddDate(0, 0, day)
+		if _, err := repo.Create(context.Background(), tx, b); err != nil {
+			t.Fatal(err)
+		}
+		return tx
+	}
+	firstDay, thirdDay := hold(0), hold(2)
+
+	var wg sync.WaitGroup
+	startBatch := func() {
+		wg.Go(func() {
+			if _, done, skipped := createTypeBatch(t, staffID, 5, false, &padelAt18); len(done) != 5 || len(skipped) != 0 {
+				t.Errorf("done %d, skipped %d; want 5 and 0", len(done), len(skipped))
+			}
+		})
+		time.Sleep(300 * time.Millisecond) // let it reach the held date
+	}
+	startBatch()
+	if err := firstDay.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	startBatch()
+	if err := thirdDay.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
 }

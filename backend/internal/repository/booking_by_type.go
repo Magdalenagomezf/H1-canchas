@@ -156,14 +156,22 @@ func (r *bookingRepo) CreateInFreeSpace(ctx context.Context, b *domain.Booking, 
 // asked for, in skipped when it did not (no space free, or, with AllSpaces,
 // some space already had a booking; the free ones are blocked anyway).
 func (r *bookingBatchRepo) CreateByType(ctx context.Context, batch *domain.BookingBatch, b domain.TypeBatchBookings) (done, skipped []time.Time, err error) {
+	// Outside the transaction, so it does not keep those rows locked.
+	if _, err := r.db.ExecContext(ctx, expireStaleHoldsQuery); err != nil {
+		return nil, nil, fmt.Errorf("bookingBatchRepo.CreateByType: expiring holds: %w", err)
+	}
+
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("bookingBatchRepo.CreateByType: %w", err)
 	}
 	defer tx.Rollback()
 
-	if _, err := tx.ExecContext(ctx, expireStaleHoldsQuery); err != nil {
-		return nil, nil, fmt.Errorf("bookingBatchRepo.CreateByType: expiring holds: %w", err)
+	// One batch at a time per type: the retry below goes back to earlier dates
+	// while holding later ones, so two batches could wait for each other
+	// forever. Single bookings hold nothing while they wait, so they skip this.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext('batch_by_type:' || $1::text))`, batch.SpaceType); err != nil {
+		return nil, nil, fmt.Errorf("bookingBatchRepo.CreateByType: locking the type: %w", err)
 	}
 
 	err = tx.QueryRowContext(ctx, `

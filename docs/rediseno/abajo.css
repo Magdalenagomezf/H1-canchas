@@ -1,4 +1,4 @@
-/* La portada al bajar: paseo, cómo reservar, llamada final y preguntas.
+/* La portada al bajar: paseo, cómo reservar y preguntas.
    Retoma las secciones de la web actual con la letra y los colores nuevos */
 main section{padding:clamp(76px,10vw,150px) var(--borde)}
 
@@ -24,10 +24,8 @@ main section{padding:clamp(76px,10vw,150px) var(--borde)}
 #como li h3{margin-top:24px}#como li p{color:var(--gris);margin-top:8px;max-width:32ch}
 #como li:nth-child(2){transition-delay:.12s}#como li:nth-child(3){transition-delay:.24s}
 
-/* Llamada final y preguntas */
-#final{padding-bottom:0}
-#final h2{font-size:clamp(46px,10.6vw,168px);line-height:.95;letter-spacing:-.035em!important;max-width:none;margin-left:-.04em}
-#final .cta{margin-top:clamp(32px,4vw,56px);min-height:60px;padding:0 34px}
+/* Preguntas */
+#dudas{padding-top:0}
 #dudas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px 60px}
 details{border-top:1px solid #2b3244}details:last-child{border-bottom:1px solid #2b3244}
 summary{list-style:none;cursor:pointer;padding:20px 40px 20px 0;position:relative}summary::-webkit-details-marker{display:none}

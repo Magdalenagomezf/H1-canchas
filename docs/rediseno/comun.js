@@ -15,7 +15,7 @@ const ocupado=(s,d,h)=>((s*7+d*5+h*11+(h%3)*s)%9)<3;
 const S={s:0,d:0,h:21};
 const libre=()=>{if(!ocupado(S.s,S.d,S.h))return;S.h=HORAS.filter(h=>!ocupado(S.s,S.d,h)).sort((a,b)=>Math.abs(a-S.h)-Math.abs(b-S.h))[0]};
 const $=q=>document.querySelector(q);
-document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=`<img src="img/menu-azul.svg" alt="Club H1" width="83" height="44">`);
+document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=`<img src="img/menu-blanco.svg" alt="Club H1" width="83" height="44">`);
 const FLECHA='<svg class="fl" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9h13M10 4l5 5-5 5"/></svg>',SALE='<svg class="fl sale" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 14L14 4M6 4h8v8"/></svg>';
 document.querySelectorAll('[data-fl]').forEach(e=>e.insertAdjacentHTML('beforeend',FLECHA));
 /* El menú queda fijo y se vuelve negro al bajar */

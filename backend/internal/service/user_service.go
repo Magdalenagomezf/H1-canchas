@@ -89,7 +89,7 @@ func (s *UserService) checkContactAvailable(ctx context.Context, op, rawPhone st
 }
 
 const (
-	minPasswordBytes = 6
+	minPasswordBytes = 8
 	// maxPasswordBytes is the bcrypt limit: longer inputs make
 	// bcrypt.GenerateFromPassword fail with ErrPasswordTooLong.
 	maxPasswordBytes = 72

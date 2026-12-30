@@ -18,7 +18,7 @@ Para verlo, desde la raíz del repo: `npx serve docs/rediseno` (necesita interne
 
 ## Qué está aprobado y qué no
 - **Aprobado:** colores, tipografía y la idea de la portada (club de noche en 3D y su recorrido), con los cambios de la sección siguiente.
-- **A aprobar:** la pantalla de horarios (`canchas.html`), rehecha con los colores sobrios de la web actual.
+- **Aprobado (30/12/2026):** la pantalla de horarios, con el espacio al costado y los horarios al lado (`/canchas/padel` en la web).
 
 ## Cambios pedidos después del prototipo (29/12/2026)
 El prototipo ya los muestra.
@@ -53,7 +53,7 @@ Hoy se reserva un `space_id` con un `slot_id`. En el diseño nuevo la persona el
 3. Cargar el 3D aparte, con `React.lazy`, y liberar la escena al salir (`dispose` de geometrías, materiales, texturas y renderer).
 4. Sin WebGL: foto y los mismos botones (`sin3D` en `escena.js`).
 5. Frenar la animación cuando no se ve o la pestaña está oculta. En celular, sombras más livianas. Mantener la unión de mallas (`juntar` en `club.js`): baja mucho el trabajo de la placa.
-6. `e2e/booking.spec.ts` entra a `/canchas/:id` y busca los grupos "Seleccioná el día" y "Turnos" y el botón "Reservar turno". Mantener esos nombres accesibles o actualizar la prueba en el mismo PR.
+6. `e2e/booking.spec.ts` entra a `/canchas/padel` y busca los grupos "Seleccioná el día" y "Turnos" y el botón "Reservar turno". Mantener esos nombres accesibles o actualizar la prueba en el mismo PR.
 7. Los turnos salen de la API, no de la lista fija de 12 a 23 ni con duración fija de una hora. Por ahora quedan los que ya tiene el sistema; se revisan más adelante (decidido el 29/12/2026).
 8. La portada muestra solo pádel y quinchos, que es lo construido. Los otros tipos (`cancha_futbol`, `cancha_padbol`, `cancha_beach_voley`) existen en la base: no borrarlos. Cuando se construya uno, se rediseña la portada.
 9. Las posiciones que se arrastran en `#acomodar` son una herramienta del prototipo. No pasarla a la app.

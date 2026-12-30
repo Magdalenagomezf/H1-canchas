@@ -1,9 +1,11 @@
 import apiClient from './client';
-import type { BookingDetail, BookingBatch, BatchType, CreateBatchResult, PaymentKind } from '../types';
+import type { BookingDetail, BookingBatch, BatchType, CreateBatchResult, PaymentKind, SpaceType } from '../types';
 
+/** A type of space and a time: the system assigns which space. */
 export interface CreateBookingPayload {
-  space_id: number;
-  slot_id: number;
+  space_type: SpaceType;
+  start_time: string;
+  end_time: string;
   booking_date: string;
 }
 

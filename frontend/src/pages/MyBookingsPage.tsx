@@ -6,6 +6,7 @@ import { getMyBookings, cancelBooking } from '../api/bookings';
 import type { BookingDetail, BookingStatus } from '../types';
 import { SPACE_LABELS } from '../components/spaceMeta';
 import { ModalPortal } from '../components/ModalPortal';
+import { slugOfType } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 import { LandingFooter } from '@/components/landing/LandingFooter';
@@ -77,10 +78,10 @@ function BookingRow({
       <div className="flex shrink-0 items-center gap-8">
         <button
           type="button"
-          onClick={() => navigate(`/canchas/${booking.space.id}`)}
+          onClick={() => navigate(`/canchas/${slugOfType(booking.space.type)}`)}
           className={cn(buttonVariants({ variant: 'line' }), MONO, 'h-auto py-1 text-concrete hover:text-paper')}
         >
-          Ver cancha
+          Ver horarios
         </button>
         {canCancel && (
           <button
@@ -163,13 +164,13 @@ export default function MyBookingsPage() {
                     Sin reservas todavía
                   </p>
                   <p className="mt-4 text-base leading-relaxed text-paper/85 md:text-lg">
-                    Explorá nuestras canchas y reservá tu primer turno.
+                    Elegí día y horario y reservá tu primer turno.
                   </p>
                   <a
                     href="/canchas"
                     className={cn(buttonVariants({ variant: 'court' }), 'mt-8 h-14 px-8 text-base font-semibold')}
                   >
-                    Ver canchas
+                    Ver horarios
                   </a>
                 </div>
               ) : (

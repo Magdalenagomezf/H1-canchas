@@ -11,6 +11,10 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    // Small files go inside the CSS, but the CSP (vercel.json) only allows fonts served as files.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
+  },
   test: {
     // Unit tests live next to the code; e2e/ belongs to Playwright.
     include: ['src/**/*.test.ts'],

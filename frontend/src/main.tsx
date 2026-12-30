@@ -6,8 +6,8 @@ import queryClient from './lib/queryClient';
 import { AuthProvider } from './hooks/useAuth';
 import { GoogleProvider } from './components/GoogleProvider';
 import App from './App';
-import '@fontsource-variable/archivo/wdth.css';
-import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource-variable/outfit';
+import '@fontsource-variable/manrope';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(

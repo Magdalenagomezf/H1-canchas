@@ -42,20 +42,20 @@ export function Hero() {
             as="h1"
             lines={HERO_TITLE}
             delay={0.2}
-            className="font-arch font-expanded text-[clamp(2.25rem,min(7vw,11vh),7.5rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-paper"
+            className="font-title text-[clamp(2.75rem,5.6vw,6.5rem)] font-light leading-none tracking-[-0.02em] text-paper"
           />
 
           <div className="mt-10 flex flex-col gap-10 md:mt-14 md:flex-row md:items-end md:justify-between">
             <FadeIn delay={0.6} className="max-w-md">
               <p className="text-base leading-relaxed text-paper/85 md:text-lg">{HERO_SUBLINE}</p>
               <div className="mt-8 flex flex-wrap items-center gap-x-10 gap-y-5">
-                <Link to="/canchas" className={cn(buttonVariants({ variant: 'court' }), 'h-12 gap-3 px-7 text-sm font-semibold')}>
+                <Link to="/canchas" className={cn(buttonVariants({ variant: 'court' }), 'h-[54px] gap-3.5 px-7 text-lg')}>
                   Reservar turno
                   <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
                 </Link>
                 <a
                   href="#espacios"
-                  className={cn(buttonVariants({ variant: 'line' }), 'px-0 h-auto gap-2 pb-1 text-sm font-semibold text-paper')}
+                  className={cn(buttonVariants({ variant: 'line' }), 'h-11 gap-2 px-0 text-base text-paper')}
                 >
                   Ver espacios
                 </a>

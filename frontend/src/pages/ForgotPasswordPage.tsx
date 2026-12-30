@@ -11,7 +11,7 @@ export default function ForgotPasswordPage() {
   const mutation = useMutation({ mutationFn: () => requestPasswordReset(email) });
 
   return (
-    <AuthShell lines={['RECUPERÁ TU', 'CONTRASEÑA']} text="Te mandamos un link a tu email para que elijas una nueva">
+    <AuthShell lines={['Recuperá tu', 'contraseña']} text="Te mandamos un link a tu email para que elijas una nueva">
       {mutation.isSuccess ? (
         // Same text whether the email has an account or not: it must never
         // reveal which emails are registered. How long the link lasts is said

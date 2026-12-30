@@ -5,7 +5,7 @@ import type { Space } from '@/types';
 import { cn } from '@/lib/utils';
 import { SPACE_TYPE_LABEL } from './content';
 import { SPACES_EMPTY_MESSAGE, SPACES_ERROR_MESSAGE, formatPrice, getSpaceImage } from './spaceHelpers';
-import { EASE, MONO } from './ui';
+import { EASE, MONO, SUBTITLE } from './ui';
 
 const GRID_CLASS = 'grid grid-cols-1 gap-x-6 gap-y-14 md:grid-cols-2 lg:grid-cols-3';
 
@@ -35,12 +35,12 @@ function SpaceCardItem({ space, index }: { space: Space; index: number }) {
           <span className="text-paper">{String(index + 1).padStart(2, '0')}</span> — {SPACE_TYPE_LABEL[space.type]}
         </p>
 
-        <h3 className="mt-3 break-words font-arch font-expanded text-[clamp(1.25rem,2vw,1.75rem)] font-bold uppercase leading-[1.05] tracking-[-0.02em] text-paper">
+        <h3 className={cn(SUBTITLE, 'mt-3 break-words text-paper')}>
           {space.name}
         </h3>
         <span
           aria-hidden="true"
-          className="mt-3 block h-[2px] w-0 bg-light transition-[width] duration-500 ease-arch group-hover:w-12 group-focus-visible:w-12 motion-reduce:transition-none"
+          className="mt-3 block h-[2px] w-0 bg-white transition-[width] duration-500 ease-arch group-hover:w-12 group-focus-visible:w-12 motion-reduce:transition-none"
         />
 
         {space.description && <p className="mt-3 line-clamp-1 text-sm leading-relaxed text-paper/70">{space.description}</p>}

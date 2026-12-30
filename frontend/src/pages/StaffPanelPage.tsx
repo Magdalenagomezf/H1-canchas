@@ -18,7 +18,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
-import { CONTAINER, EASE, MONO } from '@/components/landing/ui';
+import { CONTAINER, EASE, MONO, PAGE_TITLE, SUBTITLE } from '@/components/landing/ui';
 import { shiftDate, toArgISO, TZ } from '@/lib/dates';
 import { amountDue, partAmount, payParts, paymentSummary, voidableParts } from '@/lib/collect';
 import { getCashDay, closeDay, recountClose } from '../api/cashClose';
@@ -51,17 +51,15 @@ const today = toArgISO(new Date());
 const FIELD =
   'w-full border-0 border-b border-paper/25 bg-transparent py-2.5 text-base text-paper [color-scheme:dark] placeholder:text-paper/40 outline-none transition-colors duration-300 focus:border-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper disabled:opacity-50 [&_option]:bg-night [&_option]:text-paper';
 const LABEL = cn(MONO, 'mb-1 block text-concrete');
-const BTN_PRIMARY = cn(buttonVariants({ variant: 'court' }), 'h-11 justify-center px-6 text-sm font-semibold');
+const BTN_PRIMARY = cn(buttonVariants({ variant: 'court' }), 'h-11 justify-center px-6');
 const BTN_LINE = cn(buttonVariants({ variant: 'line' }), MONO, 'h-auto justify-center py-1 text-paper');
 const BTN_LINE_MUTED = cn(buttonVariants({ variant: 'line' }), MONO, 'h-auto justify-center py-1 text-concrete hover:text-paper');
 const ERROR_TEXT = cn(MONO, 'normal-case tracking-normal text-red-300');
 const TH = cn(MONO, 'whitespace-nowrap px-3 py-3 text-left font-normal text-concrete');
 const TD = 'px-3 py-4 align-top';
 const ROW = 'border-t border-paper/10 transition-colors last:border-b hover:bg-graphite/50';
-const SECTION_TITLE =
-  'font-arch font-expanded text-xl font-bold uppercase leading-none tracking-[-0.02em] text-paper md:text-2xl';
-const DIALOG_TITLE =
-  'font-arch font-expanded text-2xl font-bold uppercase leading-none tracking-[-0.02em] text-paper';
+const SECTION_TITLE = SUBTITLE;
+const DIALOG_TITLE = SUBTITLE;
 
 const choiceClass = (selected: boolean) =>
   cn(
@@ -382,7 +380,7 @@ function RecountDialog({ date, counted, onClose }: { date: string; counted: numb
       <DialogPanel onClose={onClose} labelledBy="recount-title">
         <h3 id="recount-title" className={DIALOG_TITLE}>Corregir cierre</h3>
         <p className={cn(MONO, 'mt-6 text-concrete')}>
-          <span className="capitalize text-paper">{formatDate(date)}</span>
+          <span className="inline-block text-paper first-letter:uppercase">{formatDate(date)}</span>
         </p>
         <p className="mt-6 text-base leading-relaxed text-paper/85">
           Lo esperado se vuelve a calcular con los cobros de ese día, incluidos los que entraron después del cierre.
@@ -628,7 +626,7 @@ function CashClosePanel({ date }: { date: string }) {
             <DialogPanel onClose={() => setConfirming(false)} labelledBy="confirm-close-title">
               <h3 id="confirm-close-title" className={DIALOG_TITLE}>¿Cerrar el día?</h3>
               <p className={cn(MONO, 'mt-6 text-concrete')}>
-                <span className="capitalize text-paper">{formatDate(date)}</span>
+                <span className="inline-block text-paper first-letter:uppercase">{formatDate(date)}</span>
               </p>
               <dl className={cn(MONO, 'mt-8 flex flex-col gap-2')}>
                 <div className="flex justify-between text-concrete">
@@ -693,7 +691,7 @@ function BookingRow({
     >
       {/* Space + slot */}
       <td className={cn(TD, 'min-w-0')}>
-        <p className="font-arch text-base font-semibold text-paper">{booking.space.name}</p>
+        <p className="text-base font-semibold text-paper">{booking.space.name}</p>
         <p className={cn(MONO, 'mt-1 text-concrete')}>{SPACE_LABELS[booking.space.type]}</p>
         {booking.batch && (
           <p className={cn(MONO, 'mt-1 text-paper')}>
@@ -1210,7 +1208,7 @@ function BatchRow({ batch, onCancel }: { batch: BookingBatch; onCancel: (b: Book
       className={ROW}
     >
       <td className={TD}>
-        <p className="font-arch text-base font-semibold text-paper">{batch.space.name}</p>
+        <p className="text-base font-semibold text-paper">{batch.space.name}</p>
         <p className={cn(MONO, 'mt-1 text-concrete')}>{isRecurring ? 'Turno fijo' : 'Mantenimiento'}</p>
       </td>
       <td className={cn(TD, MONO, 'whitespace-nowrap text-paper')}>
@@ -1277,7 +1275,7 @@ function FixedSlotsPanel({ defaultDate }: { defaultDate: string }) {
         </div>
       ) : !batches?.length ? (
         <div className="max-w-md py-10">
-          <p className="font-arch font-expanded text-xl font-bold uppercase leading-tight tracking-[-0.02em] text-paper">Sin turnos fijos ni bloqueos</p>
+          <p className={SUBTITLE}>Sin turnos fijos ni bloqueos</p>
           <p className="mt-4 text-base leading-relaxed text-paper/85">Creá uno con los botones de arriba.</p>
         </div>
       ) : (
@@ -1412,7 +1410,7 @@ function SpacesPanel() {
               <li key={space.id} className="border-t border-paper/10 py-5 last:border-b">
                 <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="truncate font-arch text-base font-semibold text-paper">{space.name}</p>
+                    <p className="truncate text-base font-semibold text-paper">{space.name}</p>
                     <p className={cn(MONO, 'mt-1 text-concrete')}>{SPACE_LABELS[space.type]} · <span className="text-paper">${space.price_per_slot.toLocaleString('es-AR')}</span> / turno</p>
                   </div>
                   <div className="flex shrink-0 gap-1">
@@ -1483,7 +1481,7 @@ function UsersPanel() {
           {users?.map(user => (
             <li key={user.id} className="flex items-center justify-between gap-4 border-t border-paper/10 py-5 last:border-b">
               <div className="min-w-0">
-                <p className="truncate font-arch text-base font-semibold text-paper">{user.name}</p>
+                <p className="truncate text-base font-semibold text-paper">{user.name}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
                   <p className={cn(MONO, 'text-concrete')}>{user.phone ?? '—'}</p>
                   <select
@@ -1561,7 +1559,7 @@ export default function StaffPanelPage() {
           <div className={cn(CONTAINER, 'relative pb-20 pt-14 md:pb-28 md:pt-20 lg:pb-32')}>
             <SectionLabel number="H1" label="Panel" />
 
-            <h1 className="mt-10 break-words font-arch font-expanded text-[clamp(2.25rem,min(9vw,14vh),6rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-paper md:mt-14">
+            <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>
               <motion.span
                 className="block"
                 initial={{ opacity: 0, y: reduce ? 0 : 28 }}
@@ -1582,7 +1580,7 @@ export default function StaffPanelPage() {
               {showDateNav && (
                 <>
                   <span> · </span>
-                  <span className="capitalize">{formatDate(date)}</span>
+                  <span>{formatDate(date)}</span>
                 </>
               )}
             </motion.p>
@@ -1622,7 +1620,7 @@ export default function StaffPanelPage() {
                         <motion.span
                           layoutId="panel-tab-led"
                           aria-hidden="true"
-                          className="absolute inset-x-0 bottom-0 h-[2px] bg-light"
+                          className="absolute inset-x-0 bottom-0 h-[2px] light-line"
                           transition={{ duration: reduce ? 0 : 0.35, ease: EASE }}
                         />
                       )}
@@ -1720,10 +1718,10 @@ export default function StaffPanelPage() {
                     animate={{ opacity: 1 }}
                     className="max-w-md py-10"
                   >
-                    <p className="font-arch font-expanded text-xl font-bold uppercase leading-tight tracking-[-0.02em] text-paper md:text-2xl">Sin reservas</p>
+                    <p className={SUBTITLE}>Sin reservas</p>
                     <p className="mt-4 text-base leading-relaxed text-paper/85">
                       No hay reservas para el{' '}
-                      <span className="capitalize">{formatDate(date)}</span>.
+                      <span>{formatDate(date)}</span>.
                     </p>
                   </motion.div>
                 ) : (
@@ -1790,7 +1788,7 @@ export default function StaffPanelPage() {
                 {' · '}
                 {cancelTarget.customer.name}
                 {' · '}
-                <span className="capitalize">{formatDate(cancelTarget.booking_date)}</span>
+                <span>{formatDate(cancelTarget.booking_date)}</span>
               </p>
               {cancelMutation.error && (
                 <p role="alert" className={cn(ERROR_TEXT, 'mt-4')}>{cancelMutation.error.message}</p>

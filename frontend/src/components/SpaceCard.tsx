@@ -91,7 +91,7 @@ export function SpaceCard({ space, index }: { space: Space; index: number }) {
         )}
         <div className="flex items-center justify-between mt-2">
           <div>
-            <span className="font-serif text-2xl text-ink">
+            <span className="text-2xl font-semibold tabular-nums text-ink">
               ${space.price_per_slot.toLocaleString('es-AR')}
             </span>
             <span className="text-xs text-ink-2 ml-1">/ turno</span>

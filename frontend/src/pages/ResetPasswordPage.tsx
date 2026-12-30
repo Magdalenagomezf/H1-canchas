@@ -124,7 +124,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <AuthShell lines={['NUEVA', 'CONTRASEÑA']} text="Elegí una contraseña nueva para tu cuenta">
+    <AuthShell lines={['Nueva', 'contraseña']} text="Elegí una contraseña nueva para tu cuenta">
       {content}
       <Link to="/login" className={cn(MONO, 'mt-10 inline-block text-concrete transition-colors hover:text-paper')}>
         ← Volver a iniciar sesión

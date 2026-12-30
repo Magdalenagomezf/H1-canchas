@@ -10,7 +10,7 @@ import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
 import { formatPrice } from '@/components/landing/spaceHelpers';
-import { CONTAINER, EASE, MONO } from '@/components/landing/ui';
+import { CONTAINER, EASE, MONO, PAGE_TITLE, SUBTITLE } from '@/components/landing/ui';
 
 const MAX_WAIT_MS = 30_000;
 const POLL_INTERVAL_MS = 3000;
@@ -77,7 +77,7 @@ export default function PaymentResultPage() {
           <div className={cn(CONTAINER, 'relative pb-20 pt-14 md:pb-28 md:pt-20 lg:pb-32')}>
             <SectionLabel number="H1" label="Pago" />
 
-            <h1 className="mt-10 break-words font-arch font-expanded text-[clamp(2.25rem,min(8vw,13vh),6.5rem)] font-extrabold uppercase leading-[0.92] tracking-[-0.02em] text-paper md:mt-14">
+            <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>
               <motion.span
                 className="block"
                 initial={{ opacity: 0, y: reduce ? 0 : 28 }}
@@ -96,7 +96,7 @@ export default function PaymentResultPage() {
               role="status"
               aria-live="polite"
             >
-              <p className="flex items-center gap-3 font-arch font-expanded text-lg font-bold uppercase leading-tight tracking-[-0.01em] text-paper md:text-xl">
+              <p className={cn(SUBTITLE, 'flex items-center gap-3')}>
                 {!isPaid && !isRejected && !timedOut && (
                   <span aria-hidden="true" className="size-2 shrink-0 animate-pulse bg-light motion-reduce:animate-none" />
                 )}

@@ -10,7 +10,7 @@ import { SectionLabel } from '@/components/landing/SectionLabel';
 import { SpacesGrid } from '@/components/landing/SpacesGrid';
 import { SpacesIndex } from '@/components/landing/SpacesIndex';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
-import { CONTAINER, EASE, MONO } from '@/components/landing/ui';
+import { CONTAINER, EASE, MONO, PAGE_TITLE } from '@/components/landing/ui';
 import { cn } from '@/lib/utils';
 
 type Filter = SpaceType | null;
@@ -51,7 +51,7 @@ export default function SpacesPage() {
           <div className={cn(CONTAINER, 'relative pb-20 pt-14 md:pb-28 md:pt-20 lg:pb-32')}>
             <SectionLabel number="H1" label="Espacios" />
 
-            <h1 className="mt-10 font-arch font-expanded text-[clamp(2.25rem,min(9vw,14vh),7.5rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-paper md:mt-14">
+            <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>
               <motion.span
                 className="block"
                 initial={{ opacity: 0, y: reduce ? 0 : 28 }}
@@ -96,7 +96,7 @@ export default function SpacesPage() {
                         <motion.span
                           layoutId="spaces-filter-led"
                           aria-hidden="true"
-                          className="absolute inset-x-0 bottom-0 h-[2px] bg-light"
+                          className="absolute inset-x-0 bottom-0 h-[2px] light-line"
                           transition={{ duration: reduce ? 0 : 0.35, ease: EASE }}
                         />
                       )}

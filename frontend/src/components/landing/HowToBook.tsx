@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { STEPS } from './content';
 import { FadeIn } from './Reveal';
 import { SectionLabel } from './SectionLabel';
-import { CONTAINER, EASE, SECTION_Y, VIEWPORT } from './ui';
+import { CONTAINER, EASE, SECTION_Y, SUBTITLE, VIEWPORT } from './ui';
 
 const LINE = 'absolute bg-white/70';
 
@@ -46,9 +46,9 @@ export function HowToBook() {
   const show = useInView(courtRef, VIEWPORT);
 
   return (
-    <section aria-label="Cómo reservar" className={cn('on-dark bg-dusk text-white', SECTION_Y)}>
+    <section aria-label="Cómo reservar" className={cn('bg-black text-white', SECTION_Y)}>
       <div className={CONTAINER}>
-        <SectionLabel number="04" label="Cómo reservar" tone="court" />
+        <SectionLabel number="04" label="Cómo reservar" />
 
         <div ref={courtRef} className="relative mt-14 md:mt-24">
           {/* One continuous line joining the steps: horizontal on desktop, vertical on mobile */}
@@ -59,12 +59,12 @@ export function HowToBook() {
             {STEPS.map((step, i) => (
               <li key={step.number}>
                 <FadeIn delay={i * 0.12}>
-                  <span className="block font-arch font-expanded text-[clamp(3.5rem,7vw,6.5rem)] font-extrabold leading-[0.9] tracking-[-0.02em] text-white">
+                  <span className="block font-title text-[clamp(3.75rem,7.4vw,7rem)] font-light leading-[0.9] tracking-[-0.03em]">
                     {step.number}
-                    <span className="text-light">/</span>
+                    <span className="text-bar">/</span>
                   </span>
-                  <h3 className="mt-6 text-xl font-semibold leading-tight text-white">{step.title}</h3>
-                  <p className="mt-2 max-w-xs text-base leading-relaxed text-white/85">{step.text}</p>
+                  <h3 className={cn(SUBTITLE, 'mt-6')}>{step.title}</h3>
+                  <p className="mt-2 max-w-xs text-base text-concrete">{step.text}</p>
                 </FadeIn>
               </li>
             ))}

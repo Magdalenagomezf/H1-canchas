@@ -9,7 +9,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
-import { CONTAINER, GRID, MONO } from '@/components/landing/ui';
+import { CONTAINER, GRID, MONO, PAGE_TITLE } from '@/components/landing/ui';
 import { cn } from '@/lib/utils';
 import { fieldOfError, safeNext, type ProfileField } from '@/lib/profile';
 
@@ -158,7 +158,7 @@ function ProfileForm({ me }: { me: User }) {
         disabled={!hasChanges || mutation.isPending}
         className={cn(
           buttonVariants({ variant: 'court' }),
-          'mt-2 h-14 w-full justify-center gap-3 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-60',
+          'mt-2 h-14 w-full justify-center gap-3 disabled:cursor-not-allowed',
         )}
       >
         {mutation.isPending ? 'Guardando...' : 'Guardar cambios'}
@@ -182,10 +182,7 @@ export default function ProfilePage() {
           <div className={cn(CONTAINER, GRID, 'relative py-14 md:py-20 lg:items-start lg:py-24')}>
             <div className="col-span-12 lg:col-span-6">
               <SectionLabel number="H1" label="Cuenta" />
-              <h1 className="mt-10 font-arch font-expanded text-[clamp(2.25rem,min(8vw,12vh),6.5rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-paper md:mt-14">
-                <span className="block">MI</span>
-                <span className="block">PERFIL</span>
-              </h1>
+              <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>Mi perfil</h1>
               <p className="mt-6 max-w-md text-base leading-relaxed text-paper/85 md:text-lg">
                 Tus datos de contacto. Usamos el teléfono para avisarte sobre tus reservas.
               </p>

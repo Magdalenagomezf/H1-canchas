@@ -18,7 +18,7 @@ import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
 import { formatPrice } from '@/components/landing/spaceHelpers';
-import { CONTAINER, EASE, GRID, MONO, VIEWPORT } from '@/components/landing/ui';
+import { CONTAINER, EASE, GRID, MONO, PAGE_TITLE, SUBTITLE, VIEWPORT } from '@/components/landing/ui';
 import type { BookingDetail } from '../types';
 import type { ProfileLocationState } from './ProfilePage';
 import { argMinutesOf, formatDuration, isSlotPast, timeToMinutes, toArgISO, TZ } from '@/lib/dates';
@@ -170,7 +170,7 @@ export default function SpaceDetailPage() {
   const ctaDisabled = !selectedSlot || bookingMutation.isPending;
   const ctaClass = cn(
     buttonVariants({ variant: 'court' }),
-    'h-14 w-full justify-center gap-3 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-40',
+    'h-14 w-full justify-center gap-3 disabled:cursor-not-allowed',
   );
 
   return (
@@ -188,7 +188,7 @@ export default function SpaceDetailPage() {
           <div className="col-span-12 lg:col-span-5">
             <SectionLabel number="H1" label={SPACE_TYPE_LABEL[space.type]} />
 
-            <h1 className="mt-8 break-words font-arch font-expanded text-[clamp(2.25rem,min(5vw,10vh),5rem)] font-extrabold uppercase leading-[0.92] tracking-[-0.02em] text-paper md:mt-10">
+            <h1 className={cn(PAGE_TITLE, 'mt-8 break-words md:mt-10')}>
               <motion.span
                 className="block"
                 initial={{ opacity: 0, y: reduce ? 0 : 28 }}
@@ -249,13 +249,13 @@ export default function SpaceDetailPage() {
                     )}
                   >
                     <span>{dayName.replace('.', '')}</span>
-                    <span className="font-jb text-2xl leading-none tracking-normal">{String(dayNum).padStart(2, '0')}</span>
+                    <span className={cn('text-2xl leading-none', isSelected ? 'font-semibold' : 'font-medium')}>{String(dayNum).padStart(2, '0')}</span>
                     <span>{monthName.replace('.', '')}</span>
                     <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-paper/10" />
                     {isSelected && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-[2px] bg-light shadow-[0_0_8px_color-mix(in_srgb,var(--color-light)_50%,transparent)]"
+                        className="absolute inset-x-0 bottom-0 h-[2px] light-line"
                       />
                     )}
                   </button>
@@ -292,22 +292,22 @@ export default function SpaceDetailPage() {
                         aria-pressed={isDisabled ? undefined : isSelected}
                         onClick={() => !isDisabled && setSelectedSlot(slot.id === selectedSlot ? null : slot.id)}
                         className={cn(
-                          'relative flex min-h-14 flex-col items-center justify-center px-3 py-3 text-center font-jb text-sm tracking-[0.08em] outline-none transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper motion-reduce:transition-none',
+                          'relative flex min-h-14 flex-col items-center justify-center px-3 py-3 text-center text-[0.9375rem] tabular-nums outline-none md:text-base transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper motion-reduce:transition-none',
                           isDisabled
                             ? 'cursor-not-allowed border-b border-paper/10 text-paper/25 line-through'
                             : isSelected
-                            ? 'bg-dusk text-white'
-                            : 'border-b border-paper/15 bg-graphite text-paper hover:bg-paper/10',
+                            ? 'bg-dusk font-semibold text-white'
+                            : 'bg-graphite font-medium text-paper hover:bg-dusk',
                         )}
                       >
                         <span>{slot.label}</span>
                         {isBooked && (
-                          <span className="mt-0.5 text-[0.625rem] uppercase tracking-[0.12em] text-paper/25 no-underline">
+                          <span className="mt-0.5 text-xs text-paper/40 no-underline">
                             Reservado
                           </span>
                         )}
                         {isSelected && (
-                          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-light" />
+                          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] light-line" />
                         )}
                       </button>
                     );
@@ -487,7 +487,7 @@ function SpaceGallery({
                   <span
                     className={cn(
                       'block h-[2px] w-full transition-colors duration-300',
-                      i === index ? 'bg-light' : 'bg-paper/40 group-hover/dot:bg-paper',
+                      i === index ? 'bg-white' : 'bg-paper/40 group-hover/dot:bg-paper',
                     )}
                   />
                 </button>
@@ -544,7 +544,7 @@ function PaymentSummaryModal({ booking, onClose }: { booking: BookingDetail; onC
 
             <h3
               id="payment-modal-title"
-              className="font-arch font-expanded text-2xl font-bold uppercase leading-none tracking-[-0.02em] text-paper"
+              className={SUBTITLE}
             >
               Confirmá tu reserva
             </h3>
@@ -605,7 +605,7 @@ function PaymentSummaryModal({ booking, onClose }: { booking: BookingDetail; onC
                   <ArrowRight size={18} className="transition-transform duration-300 group-hover:translate-x-1" />
                 </a>
               ) : (
-                <button type="button" disabled className={cn(payClass, 'cursor-not-allowed opacity-50')}>
+                <button type="button" disabled className={cn(payClass, 'cursor-not-allowed')}>
                   {isLoading ? 'Preparando el pago...' : 'Cargando...'}
                 </button>
               )}

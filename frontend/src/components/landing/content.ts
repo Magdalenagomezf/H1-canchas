@@ -9,12 +9,10 @@ export const IMAGES = {
   complex: '/images/locales.jpg',
 } as const;
 
-// Hero title. Option A is live; option B is kept for quick swapping.
-export const HERO_TITLE = ['ESPACIO', 'DEPORTIVO', 'H1'];
-// export const HERO_TITLE = ['JUGÁ', 'BAJO LA', 'LUZ'];
+export const HERO_TITLE = ['Espacio', 'deportivo', 'H1'];
 
-export const HERO_SUBLINE = 'Pádel, fútbol, padbol, beach vóley y quinchos en Valle Viejo, Catamarca.';
-export const HERO_HOURS = 'ABIERTO TODOS LOS DÍAS — 12:00 / 24:00';
+export const HERO_SUBLINE = 'Pádel, fútbol, padbol, beach vóley y quinchos en Fray Mamerto Esquiú, Catamarca.';
+export const HERO_HOURS = 'Abierto todos los días, de 12 a 24';
 
 // Section 01 slideshow, rotated every PLACE_SLIDE_MS
 export const PLACE_IMAGES = [
@@ -48,29 +46,29 @@ export const STEPS = [
 ];
 
 export const SPACE_TYPE_LABEL = {
-  cancha_padel: 'PÁDEL',
-  cancha_futbol: 'FÚTBOL',
-  cancha_padbol: 'PADBOL',
-  cancha_beach_voley: 'BEACH VÓLEY',
-  quincho: 'QUINCHO',
+  cancha_padel: 'Pádel',
+  cancha_futbol: 'Fútbol',
+  cancha_padbol: 'Padbol',
+  cancha_beach_voley: 'Beach vóley',
+  quincho: 'Quincho',
 } as const;
 
 export const NAV_LINKS = [
-  { label: 'Espacios', href: '#espacios' },
-  { label: 'El complejo', href: '#complejo' },
+  { label: 'Paseo H1', href: '#paseo' },
   { label: 'Ubicación', href: '#ubicacion' },
 ];
 
-export const FINAL_CTA_TITLE = ['RESERVÁ', 'TU TURNO'];
+export const FINAL_CTA_TITLE = ['Reservá', 'tu turno'];
 
 export const FOOTER = {
   // TODO: add street and number.
-  address: 'Valle Viejo, Catamarca',
+  address: 'Fray Mamerto Esquiú, Catamarca',
   // TODO: replace with the real Google Maps link.
-  mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Valle+Viejo+Catamarca',
+  mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Fray+Mamerto+Esquiu+Catamarca',
+  mapsLabel: 'Cómo llegar',
   // TODO: replace with the real WhatsApp number (country code, no symbols).
   whatsappUrl: 'https://wa.me/5490000000000',
   whatsappLabel: 'Escribinos por WhatsApp',
-  hours: ['Todos los días', '12:00 — 24:00'],
-  credit: '© 2026 H1 ESPACIO DEPORTIVO',
+  hours: 'Todos los días, de 12 a 24',
+  credit: '© 2026 Club H1',
 };

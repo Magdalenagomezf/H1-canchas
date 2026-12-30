@@ -18,12 +18,12 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
-        // Landing-only: solid dusk blue, square, white text
+        // Main action: blue box that lights up on hover
         court:
-          "group rounded-none bg-dusk text-white hover:brightness-125 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court",
-        // Landing-only: text link whose underline grows from the left on hover
+          "group rounded-none bg-dusk text-base font-semibold text-white hover:brightness-128 active:brightness-92 disabled:bg-[#171b26] disabled:text-[#8d97ad] disabled:opacity-100 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+        // Secondary action: text with a line that grows from the left on hover
         line:
-          "group relative rounded-none bg-transparent px-0 bg-linear-to-r from-current to-current bg-[length:0%_1px] bg-left-bottom bg-no-repeat hover:bg-[length:100%_1px] focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-court",
+          "group link-line relative rounded-none bg-transparent px-0 font-semibold focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white",
       },
       size: {
         default:
@@ -39,6 +39,8 @@ const buttonVariants = cva(
         "icon-lg": "size-9",
       },
     },
+    // The line is as wide as the text, whatever the size
+    compoundVariants: [{ variant: "line", class: "px-0" }],
     defaultVariants: {
       variant: "default",
       size: "default",

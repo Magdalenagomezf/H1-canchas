@@ -46,7 +46,7 @@ const isLandingPath = (pathname: string) =>
 export default function App() {
   const { pathname } = useLocation();
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen bg-black">
       {!isLandingPath(pathname) && <Navbar />}
       <Routes>
         <Route path="/" element={<HomePage />} />

@@ -6,8 +6,8 @@ import { EASE, VIEWPORT } from './ui';
 const DRAW = 1.2;
 
 /**
- * Signature warm LED line: draws left to right once, then the glow
- * "powers on". The glow is the only shadow allowed on the landing.
+ * Signature light line, white with a blue glow: draws left to right once,
+ * then the glow "powers on". The glow is the only shadow in the interface.
  */
 export function LightLine({ className, delay = 0.3 }: { className?: string; delay?: number }) {
   const reduce = useReducedMotion();
@@ -25,7 +25,7 @@ export function LightLine({ className, delay = 0.3 }: { className?: string; dela
         transition={{ duration: reduce ? 0.4 : 1, ease: 'easeOut', delay: reduce ? delay : delay + DRAW * 0.8 }}
       />
       <motion.div
-        className="absolute inset-0 origin-left bg-light shadow-[0_0_6px_1px_color-mix(in_srgb,var(--color-light)_60%,transparent)]"
+        className="absolute inset-0 origin-left bg-white shadow-[0_0_6px_1px_color-mix(in_srgb,var(--color-light)_60%,transparent)]"
         initial={reduce ? { opacity: 0 } : { scaleX: 0 }}
         animate={inView ? (reduce ? { opacity: 1 } : { scaleX: 1 }) : undefined}
         transition={{ duration: drawTime, ease: EASE, delay }}

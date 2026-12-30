@@ -39,8 +39,8 @@ function SpaceRow({
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-8">
             <h3
               className={cn(
-                'min-w-0 break-words font-arch font-expanded font-bold uppercase leading-[0.95] tracking-[-0.02em] transition-colors duration-500 ease-arch motion-reduce:transition-none',
                 NAME_SIZE,
+                'min-w-0 break-words font-title font-light leading-none tracking-[-0.02em] transition-colors duration-500 ease-arch motion-reduce:transition-none',
                 active ? 'text-paper' : 'text-paper lg:text-paper/55',
               )}
             >
@@ -81,7 +81,7 @@ function SpaceRow({
           <span
             aria-hidden="true"
             className={cn(
-              'pointer-events-none absolute inset-x-0 -bottom-px hidden h-[2px] origin-left bg-light shadow-[0_0_8px_color-mix(in_srgb,var(--color-light)_50%,transparent)] transition-[transform,opacity] duration-700 ease-arch motion-reduce:transform-none lg:block',
+              'pointer-events-none absolute inset-x-0 -bottom-px hidden h-[2px] origin-left light-line transition-[transform,opacity] duration-700 ease-arch motion-reduce:transform-none lg:block',
               active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0',
             )}
           />

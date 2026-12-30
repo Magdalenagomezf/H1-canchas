@@ -13,7 +13,7 @@ import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
 import { formatPrice } from '@/components/landing/spaceHelpers';
-import { CONTAINER, EASE, MONO } from '@/components/landing/ui';
+import { CONTAINER, EASE, MONO, PAGE_TITLE, SUBTITLE } from '@/components/landing/ui';
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; dot: string; text: string }> = {
   pending:   { label: 'Pendiente',  dot: 'bg-light',    text: 'text-light' },
@@ -55,14 +55,15 @@ function BookingRow({
         <p className={cn(MONO, 'text-concrete')}>{SPACE_LABELS[booking.space.type]}</p>
         <h3
           className={cn(
-            'mt-2 break-words font-arch font-expanded text-2xl font-extrabold uppercase leading-[1] tracking-[-0.02em] md:text-3xl',
+            SUBTITLE,
+            'mt-2 break-words',
             muted ? 'text-paper/70' : 'text-paper',
           )}
         >
           {booking.space.name}
         </h3>
         <p className={cn(MONO, 'mt-4 text-paper')}>
-          <span className="capitalize">{formatDate(booking.booking_date)}</span>
+          <span className="inline-block first-letter:uppercase">{formatDate(booking.booking_date)}</span>
           <span className="text-concrete"> · </span>
           {booking.slot.label}
           <span className="text-concrete"> · </span>${formatPrice(booking.total_price)}
@@ -133,7 +134,7 @@ export default function MyBookingsPage() {
           <div className={cn(CONTAINER, 'relative pb-20 pt-14 md:pb-28 md:pt-20 lg:pb-32')}>
             <SectionLabel number="H1" label="Mis reservas" />
 
-            <h1 className="mt-10 break-words font-arch font-expanded text-[clamp(2.25rem,min(9vw,14vh),7.5rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-paper md:mt-14">
+            <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>
               <motion.span
                 className="block"
                 initial={{ opacity: 0, y: reduce ? 0 : 28 }}
@@ -158,7 +159,7 @@ export default function MyBookingsPage() {
                 </div>
               ) : !bookings?.length ? (
                 <div className="max-w-md">
-                  <p className="font-arch font-expanded text-xl font-bold uppercase leading-tight tracking-[-0.02em] text-paper md:text-2xl">
+                  <p className={SUBTITLE}>
                     Sin reservas todavía
                   </p>
                   <p className="mt-4 text-base leading-relaxed text-paper/85 md:text-lg">
@@ -240,14 +241,14 @@ export default function MyBookingsPage() {
                   <LightLine className="absolute inset-x-0 top-0" delay={0.1} />
                   <h3
                     id="cancel-dialog-title"
-                    className="font-arch font-expanded text-2xl font-bold uppercase leading-none tracking-[-0.02em] text-paper"
+                    className={SUBTITLE}
                   >
                     ¿Cancelar reserva?
                   </h3>
                   <p className={cn(MONO, 'mt-6 text-concrete')}>
                     <span className="text-paper">{cancelTarget.space.name}</span>
                     {' · '}
-                    <span className="capitalize">{formatDate(cancelTarget.booking_date)}</span>
+                    <span>{formatDate(cancelTarget.booking_date)}</span>
                   </p>
                   {cancelMutation.error && (
                     <p role="alert" className={cn(MONO, 'mt-4 normal-case tracking-normal text-red-300')}>
@@ -266,7 +267,7 @@ export default function MyBookingsPage() {
                       type="button"
                       onClick={() => cancelMutation.mutate(cancelTarget.id)}
                       disabled={cancelMutation.isPending}
-                      className={cn(buttonVariants({ variant: 'court' }), 'h-12 justify-center px-6 text-sm font-semibold')}
+                      className={cn(buttonVariants({ variant: 'court' }), 'h-12 justify-center px-6')}
                     >
                       {cancelMutation.isPending ? 'Cancelando...' : 'Sí, cancelar'}
                     </button>

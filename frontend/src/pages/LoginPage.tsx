@@ -10,12 +10,12 @@ import { Field, FormFooter, PasswordInput, inputClass } from '@/components/auth/
 import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
-import { CONTAINER, EASE, GRID, MONO } from '@/components/landing/ui';
+import { CONTAINER, EASE, GRID, MONO, PAGE_TITLE } from '@/components/landing/ui';
 import { cn } from '@/lib/utils';
 
 const TITLES = [
-  { lines: ['BIENVENIDO'], text: 'Ingresá para gestionar tus reservas' },
-  { lines: ['CREÁ TU', 'CUENTA'], text: 'Es gratis y lleva menos de un minuto' },
+  { lines: ['Ingresá'], text: 'Para reservar y ver tus reservas' },
+  { lines: ['Creá tu', 'cuenta'], text: 'Es gratis y lleva menos de un minuto' },
 ] as const;
 
 export default function LoginPage() {
@@ -102,7 +102,7 @@ export default function LoginPage() {
 
               <h1
                 key={tab}
-                className="mt-10 font-arch font-expanded text-[clamp(2.25rem,min(8vw,12vh),6.5rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-paper md:mt-14"
+                className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}
               >
                 {title.lines.map((line, i) => (
                   <motion.span
@@ -154,7 +154,7 @@ export default function LoginPage() {
                       <motion.span
                         layoutId="auth-tab-led"
                         aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-[2px] bg-light"
+                        className="absolute inset-x-0 bottom-0 h-[2px] light-line"
                         transition={{ duration: reduce ? 0 : 0.35, ease: EASE }}
                       />
                     )}

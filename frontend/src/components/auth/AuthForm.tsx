@@ -5,7 +5,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
-import { CONTAINER, EASE, GRID, MONO } from '@/components/landing/ui';
+import { CONTAINER, EASE, GRID, MONO, PAGE_TITLE } from '@/components/landing/ui';
 import { cn } from '@/lib/utils';
 
 // Form pieces shared by the login, forgot password and reset password pages.
@@ -76,7 +76,7 @@ export function FormFooter({
   return (
     <>
       {error && (
-        <p role="alert" className={cn(MONO, 'normal-case tracking-normal text-red-300')}>
+        <p role="alert" className={cn(MONO, 'text-red-300')}>
           {error}
         </p>
       )}
@@ -85,7 +85,7 @@ export function FormFooter({
         disabled={isPending}
         className={cn(
           buttonVariants({ variant: 'court' }),
-          'mt-2 h-14 w-full justify-center gap-3 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-60',
+          'mt-2 h-14 w-full justify-center gap-3 disabled:cursor-not-allowed',
         )}
       >
         {isPending ? pending : idle}
@@ -115,7 +115,7 @@ export function AuthShell({ lines, text, children }: { lines: readonly string[];
           <div className={cn(CONTAINER, GRID, 'relative py-14 md:py-20 lg:min-h-[calc(100svh-5rem)] lg:items-center lg:py-24')}>
             <div className="col-span-12 lg:col-span-6">
               <SectionLabel number="H1" label="Acceso" />
-              <h1 className="mt-10 font-arch font-expanded text-[clamp(2.25rem,min(8vw,12vh),6.5rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-paper md:mt-14">
+              <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>
                 {lines.map((line, i) => (
                   <motion.span
                     key={line}

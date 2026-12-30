@@ -66,13 +66,13 @@ function PlaceSlideshow({ className }: { className?: string }) {
 /** 01/ The only light section: one statement, a photo slideshow and a row of facts. */
 export function Place() {
   return (
-    <section aria-label="El lugar" className={cn('bg-paper text-night', SECTION_Y)}>
+    <section id="paseo" aria-label="Paseo H1" className={cn('bg-paper text-night', SECTION_Y)}>
       <div className={CONTAINER}>
-        <SectionLabel number="01" label="El lugar" tone="light" />
+        <SectionLabel number="01" label="Paseo H1" tone="light" />
 
         <div className={cn(GRID, 'mt-14 items-center gap-y-12 md:mt-24')}>
           <FadeIn className="col-span-12 lg:col-span-5">
-            <p className="font-arch font-expanded text-[clamp(1.75rem,3.2vw,3rem)] font-extrabold uppercase leading-[0.95] tracking-[-0.02em] text-night">
+            <p className="font-title text-[clamp(1.75rem,3.3vw,3.125rem)] font-light leading-[1.14] tracking-[-0.015em] text-balance">
               {PLACE_STATEMENT}
             </p>
           </FadeIn>
@@ -83,7 +83,7 @@ export function Place() {
           {FACTS.map((fact, i) => (
             <li key={fact.label}>
               <FadeIn delay={i * 0.08}>
-                <span className="block font-arch font-expanded text-[clamp(2rem,4vw,3.5rem)] font-bold leading-none tracking-[-0.02em] text-night">
+                <span className="block font-title text-[clamp(2rem,4vw,3.5rem)] font-light leading-none tracking-[-0.02em]">
                   {fact.value}
                 </span>
                 <span className={cn(MONO, 'mt-3 block text-graphite')}>{fact.label}</span>

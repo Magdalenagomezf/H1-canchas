@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=DM+Serif+Display:ital@0;1&display=swap');
 @import "tailwindcss";
 @config "../tailwind.config.ts";
 
@@ -9,43 +8,57 @@
 * { box-sizing: border-box; }
 
 body {
-  font-family: 'Outfit', sans-serif;
-  background-color: #EEF4EC;
-  color: #1C2E26;
+  font-family: 'Manrope Variable', sans-serif;
+  background-color: #000;
+  color: #fff;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 ::-webkit-scrollbar { width: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #A8C97F; border-radius: 999px; }
-
-::selection { background: rgba(61,107,80,.2); color: #1C2E26; }
+::-webkit-scrollbar-thumb { background: #7587B2; }
 
 :focus-visible {
-  outline: 2px solid #3D6B50;
+  outline: 2px solid #fff;
   outline-offset: 2px;
-  border-radius: 6px;
 }
 
-/* ───────────────────────── Landing ("/") ─────────────────────────
-   New token names only; nothing above is modified. */
+/* Club H1 palette (DESIGN-SYSTEM.md). The names come from the previous design;
+   the comments give the name each color has in the guide. */
 @theme {
-  --color-night: #0B0D12;
-  --color-graphite: #1A1D23;
-  --color-concrete: #8A8A85;
-  --color-paper: #F4F3F0;
-  --color-court: #1E3FAE;
-  --color-dusk: #2B3F6B;
-  --color-light: #F2C27B;
-  --font-arch: 'Archivo Variable', 'Outfit', sans-serif;
-  --font-jb: 'JetBrains Mono', ui-monospace, monospace;
+  --color-night: #000000;    /* black: page and panels */
+  --color-graphite: #1A2132; /* slot */
+  --color-concrete: #A9B1C4; /* muted */
+  --color-paper: #FFFFFF;    /* white */
+  --color-court: #3F66D4;    /* accent */
+  --color-dusk: #2B3F6B;     /* buttons */
+  --color-bar: #7587B2;
+  --color-light: #7F9CF0;    /* blue glow of the light line, also used for highlighted text */
   --ease-arch: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Light line: marks what is selected, white with a blue glow. */
+@utility light-line {
+  background-color: #fff;
+  box-shadow: 0 0 10px 1px #7f9cf0, 0 0 34px 5px rgb(63 102 212 / 0.6);
+}
+
+/* Text link: a grey line that a white one covers from the left on hover. */
+@utility link-line {
+  background-image: linear-gradient(currentColor, currentColor), linear-gradient(#5a6480, #5a6480);
+  background-position: 0 100%, 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0 1px, 100% 1px;
+  transition: background-size 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  &:hover {
+    background-size: 100% 1px, 100% 1px;
+  }
 }
 
 .landing {
   --radius: 0px;
-  font-family: var(--font-arch);
   background-color: var(--color-night);
   color: var(--color-paper);
   overflow-x: clip;
@@ -58,22 +71,11 @@ body {
 }
 
 .landing :focus-visible {
-  outline: 2px solid var(--color-court);
+  outline: 2px solid var(--color-paper);
   outline-offset: 3px;
-  border-radius: 0;
-}
-
-/* On dark surfaces the court blue is low contrast, use paper for focus */
-.landing .on-dark :focus-visible {
-  outline-color: var(--color-paper);
 }
 
 .landing ::selection {
   background: var(--color-court);
   color: #fff;
-}
-
-.font-expanded {
-  font-stretch: 118%;
-  font-variation-settings: 'wdth' 118;
 }

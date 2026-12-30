@@ -22,8 +22,8 @@ export default {
         },
       },
       fontFamily: {
-        sans:  ["Outfit", "sans-serif"],
-        serif: ["DM Serif Display", "serif"],
+        sans:  ["Manrope Variable", "sans-serif"],
+        title: ["Outfit Variable", "sans-serif"],
       },
       fontSize: {
         "2xs": ["0.68rem", { lineHeight: "1rem" }],

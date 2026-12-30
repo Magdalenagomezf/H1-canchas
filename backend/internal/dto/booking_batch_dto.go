@@ -9,8 +9,6 @@ import (
 // CreateRecurringBookingRequest es lo que manda el recepcionista para
 // reservar un turno fijo semanal (ej. un profesor todos los lunes 18-19hs).
 type CreateRecurringBookingRequest struct {
-	SpaceID       int64  `json:"space_id"`
-	SlotID        int64  `json:"slot_id"`
 	TypeSlotFields
 	Weekday       *int   `json:"weekday" binding:"required"` // 0=domingo .. 6=sábado. Puntero porque 0 es un valor válido.
 	CustomerName  string `json:"customer_name" binding:"required"`
@@ -22,16 +20,11 @@ type CreateRecurringBookingRequest struct {
 
 // CreateMaintenanceBlockRequest es lo que manda el recepcionista para
 // bloquear una cancha por mantenimiento en un rango de fechas.
-// SlotID es opcional: si no se manda, bloquea todos los turnos activos
-// del espacio en ese rango (ej. "la cancha entera está en obra").
-//
-// By type (TypeSlotFields), Scope is required: "one" blocks one space of the
-// type and "all" blocks every one. Without times it blocks the whole day.
+// Scope says how many: "one" blocks one space of the type and "all" blocks every
+// one. Without times it blocks the whole day.
 type CreateMaintenanceBlockRequest struct {
-	SpaceID   int64  `json:"space_id"`
-	SlotID    *int64 `json:"slot_id"`
 	TypeSlotFields
-	Scope     string `json:"scope" binding:"omitempty,oneof=one all"`
+	Scope     string `json:"scope" binding:"required,oneof=one all"`
 	StartDate string `json:"start_date" binding:"required"`
 	EndDate   string `json:"end_date" binding:"required"`
 	Reason    string `json:"reason" binding:"required"`

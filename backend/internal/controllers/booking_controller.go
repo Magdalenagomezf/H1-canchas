@@ -16,8 +16,6 @@ import (
 )
 
 type bookingServiceI interface {
-	Create(ctx context.Context, customerUserID int64, spaceID, slotID int64, date time.Time) (*domain.Booking, error)
-	CreateManual(ctx context.Context, createdBy int64, spaceID, slotID int64, date time.Time, customerName, customerPhone string) (*domain.Booking, error)
 	CreateByType(ctx context.Context, customerUserID int64, slot domain.TypeSlot, date time.Time) (*domain.Booking, error)
 	CreateManualByType(ctx context.Context, createdBy int64, slot domain.TypeSlot, date time.Time, customerName, customerPhone string) (*domain.Booking, error)
 	GetTypeAvailability(ctx context.Context, spaceType string, date time.Time) (*domain.TypeAvailability, error)
@@ -75,16 +73,7 @@ func (h *BookingController) Create(c *gin.Context) {
 		return
 	}
 
-	if !checkTarget(c, req.SpaceID, &req.SlotID, true, req.TypeSlotFields) {
-		return
-	}
-
-	var booking *domain.Booking
-	if req.ByType() {
-		booking, err = h.bookingService.CreateByType(c.Request.Context(), userID, req.TypeSlot(), date)
-	} else {
-		booking, err = h.bookingService.Create(c.Request.Context(), userID, req.SpaceID, req.SlotID, date)
-	}
+	booking, err := h.bookingService.CreateByType(c.Request.Context(), userID, req.TypeSlot(), date)
 	if err != nil {
 		h.handleBookingError(c, err)
 		return
@@ -121,20 +110,9 @@ func (h *BookingController) CreateManual(c *gin.Context) {
 		return
 	}
 
-	if !checkTarget(c, req.SpaceID, &req.SlotID, true, req.TypeSlotFields) {
-		return
-	}
-
-	var booking *domain.Booking
-	if req.ByType() {
-		booking, err = h.bookingService.CreateManualByType(
-			c.Request.Context(), createdBy, req.TypeSlot(), date, req.CustomerName, req.CustomerPhone,
-		)
-	} else {
-		booking, err = h.bookingService.CreateManual(
-			c.Request.Context(), createdBy, req.SpaceID, req.SlotID, date, req.CustomerName, req.CustomerPhone,
-		)
-	}
+	booking, err := h.bookingService.CreateManualByType(
+		c.Request.Context(), createdBy, req.TypeSlot(), date, req.CustomerName, req.CustomerPhone,
+	)
 	if err != nil {
 		h.handleBookingError(c, err)
 		return
@@ -250,7 +228,6 @@ func (h *BookingController) handleBookingError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, service.ErrInvalidBookingID),
 		errors.Is(err, service.ErrInvalidSpaceID),
-		errors.Is(err, service.ErrInvalidSlotID),
 		errors.Is(err, service.ErrInvalidBookingDate):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 
@@ -263,8 +240,7 @@ func (h *BookingController) handleBookingError(c *gin.Context, err error) {
 		// "code" lets the frontend react without matching on the message.
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error(), "code": "phone_required"})
 
-	case errors.Is(err, service.ErrSlotDoesNotBelong),
-		errors.Is(err, service.ErrInvalidSpaceType),
+	case errors.Is(err, service.ErrInvalidSpaceType),
 		errors.Is(err, service.ErrInvalidSlotTime),
 		errors.Is(err, service.ErrTypeSlotNotOffered):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

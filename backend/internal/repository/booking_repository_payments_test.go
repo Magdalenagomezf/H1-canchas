@@ -20,7 +20,6 @@ type bookingPaymentTestRepo interface {
 	ConfirmAfterPayment(ctx context.Context, tx database.Tx, bookingID int64, kind string) (bool, error)
 	MarkPaidManually(ctx context.Context, tx database.Tx, id int64, kind, method string, recordedBy int64) (bool, error)
 	MarkUnpaidManually(ctx context.Context, tx database.Tx, id int64, kind string) (bool, error)
-	ExpirePendingBookings(ctx context.Context, spaceID, slotID int64, date time.Time) (int64, error)
 	ExpireAllStalePending(ctx context.Context) (int64, error)
 }
 
@@ -516,70 +515,6 @@ func TestBookingRepo_MarkUnpaidManually_UnpaidPartReturnsFalse(t *testing.T) {
 	}
 }
 
-// --- ExpirePendingBookings ---
-
-func TestBookingRepo_ExpirePendingBookings_ExpiresOnlyPastTTL(t *testing.T) {
-	truncateAll(t)
-	repo := repository.NewBookingRepository(testDB)
-
-	userID := seedUser(t)
-	spaceID := seedSpace(t)
-	date := tomorrow()
-
-	// Booking A: expires_at in the past -> should expire.
-	slotA := seedSlot(t, spaceID)
-	idA := createBooking(t, repo, newPendingBooking(spaceID, slotA, userID))
-	past := time.Now().UTC().Add(-1 * time.Hour)
-	setExpiresAt(t, idA, &past)
-
-	// Booking B: expires_at in the future -> should stay pending.
-	slotB := seedSlot(t, spaceID)
-	idB := createBooking(t, repo, newPendingBooking(spaceID, slotB, userID))
-	future := time.Now().UTC().Add(1 * time.Hour)
-	setExpiresAt(t, idB, &future)
-
-	// Booking C: no expires_at (manual booking) -> should stay pending.
-	slotC := seedSlot(t, spaceID)
-	idC := createBooking(t, repo, newPendingBooking(spaceID, slotC, userID))
-
-	countA, err := repo.ExpirePendingBookings(context.Background(), spaceID, slotA, date)
-	if err != nil {
-		t.Fatalf("ExpirePendingBookings (A): %v", err)
-	}
-	if countA != 1 {
-		t.Errorf("expected 1 row expired for slot A, got %d", countA)
-	}
-
-	countB, err := repo.ExpirePendingBookings(context.Background(), spaceID, slotB, date)
-	if err != nil {
-		t.Fatalf("ExpirePendingBookings (B): %v", err)
-	}
-	if countB != 0 {
-		t.Errorf("expected 0 rows expired for slot B (future TTL), got %d", countB)
-	}
-
-	countC, err := repo.ExpirePendingBookings(context.Background(), spaceID, slotC, date)
-	if err != nil {
-		t.Fatalf("ExpirePendingBookings (C): %v", err)
-	}
-	if countC != 0 {
-		t.Errorf("expected 0 rows expired for slot C (no expires_at), got %d", countC)
-	}
-
-	gotA, _ := repo.GetByID(context.Background(), idA)
-	if gotA.Status != domain.BookingStatusExpired {
-		t.Errorf("booking A: got status %q, want %q", gotA.Status, domain.BookingStatusExpired)
-	}
-	gotB, _ := repo.GetByID(context.Background(), idB)
-	if gotB.Status != domain.BookingStatusPending {
-		t.Errorf("booking B: got status %q, want %q", gotB.Status, domain.BookingStatusPending)
-	}
-	gotC, _ := repo.GetByID(context.Background(), idC)
-	if gotC.Status != domain.BookingStatusPending {
-		t.Errorf("booking C: got status %q, want %q", gotC.Status, domain.BookingStatusPending)
-	}
-}
-
 // --- ExpireAllStalePending ---
 
 func TestBookingRepo_ExpireAllStalePending_SweepsGlobally(t *testing.T) {
@@ -596,6 +531,9 @@ func TestBookingRepo_ExpireAllStalePending_SweepsGlobally(t *testing.T) {
 
 	slotFresh := seedSlot(t, spaceID)
 	idFresh := createBooking(t, repo, newPendingBooking(spaceID, slotFresh, userID))
+
+	// Without a limit (manual booking): it never expires.
+	idManual := createBooking(t, repo, newPendingBooking(spaceID, seedSlot(t, spaceID), userID))
 	future := time.Now().UTC().Add(1 * time.Hour)
 	setExpiresAt(t, idFresh, &future)
 
@@ -614,5 +552,8 @@ func TestBookingRepo_ExpireAllStalePending_SweepsGlobally(t *testing.T) {
 	gotFresh, _ := repo.GetByID(context.Background(), idFresh)
 	if gotFresh.Status != domain.BookingStatusPending {
 		t.Errorf("fresh booking: got status %q, want %q", gotFresh.Status, domain.BookingStatusPending)
+	}
+	if got, _ := repo.GetByID(context.Background(), idManual); got.Status != domain.BookingStatusPending {
+		t.Errorf("booking without a limit: got status %q, want %q", got.Status, domain.BookingStatusPending)
 	}
 }

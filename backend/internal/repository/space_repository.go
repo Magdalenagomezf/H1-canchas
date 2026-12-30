@@ -19,29 +19,34 @@ func NewSpaceRepository(db *sqlx.DB) *spaceRepo {
 	return &spaceRepo{db: db}
 }
 
-// crear cancha o salon
+// Create inserts a space with the price of its type; space.PricePerSlot only
+// counts for the first active space of the type. The price is read again here,
+// under the lock SetTypePrice takes, so a space created while the price of the
+// type changes never keeps the old one.
 func (r *spaceRepo) Create(ctx context.Context, space *domain.Space) (int64, error) {
-	query := `
-		INSERT INTO spaces (name, type, description, price_per_slot)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id
-	`
-
-	var id int64
-
-	err := r.db.QueryRowContext(
-		ctx,
-		query,
-		space.Name,
-		space.Type,
-		space.Description,
-		space.PricePerSlot,
-	).Scan(&id)
-
+	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
+		return 0, fmt.Errorf("spaceRepo.Create: begin tx: %w", err)
+	}
+	defer tx.Rollback()
+	if err := lockTypePrice(ctx, tx, space.Type); err != nil {
 		return 0, fmt.Errorf("spaceRepo.Create: %w", err)
 	}
 
+	var id int64
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO spaces (name, type, description, price_per_slot)
+		VALUES ($1, $2::varchar, $3, COALESCE(
+			(SELECT MIN(price_per_slot) FROM spaces WHERE type = $2::varchar AND is_active), $4::numeric))
+		RETURNING id`,
+		space.Name, space.Type, space.Description, space.PricePerSlot,
+	).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("spaceRepo.Create: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("spaceRepo.Create: commit: %w", err)
+	}
 	return id, nil
 }
 
@@ -218,16 +223,38 @@ func (r *spaceRepo) GetTypePrice(ctx context.Context, spaceType string) (*float6
 	return price, nil
 }
 
+// lockTypePrice makes the changes to the price of a type wait for each other
+// until the transaction ends. It must be its own statement: the next one then
+// sees what the previous holder saved.
+func lockTypePrice(ctx context.Context, tx *sqlx.Tx, spaceType string) error {
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext('type_price:' || $1::text))`, spaceType); err != nil {
+		return fmt.Errorf("locking the price of the type: %w", err)
+	}
+	return nil
+}
+
 // SetTypePrice sets the price of every active space of a type, and returns
 // false when there is none.
 func (r *spaceRepo) SetTypePrice(ctx context.Context, spaceType string, price float64) (bool, error) {
-	res, err := r.db.ExecContext(ctx, `UPDATE spaces SET price_per_slot = $2 WHERE type = $1 AND is_active`, spaceType, price)
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return false, fmt.Errorf("spaceRepo.SetTypePrice: begin tx: %w", err)
+	}
+	defer tx.Rollback()
+	if err := lockTypePrice(ctx, tx, spaceType); err != nil {
+		return false, fmt.Errorf("spaceRepo.SetTypePrice: %w", err)
+	}
+
+	res, err := tx.ExecContext(ctx, `UPDATE spaces SET price_per_slot = $2 WHERE type = $1 AND is_active`, spaceType, price)
 	if err != nil {
 		return false, fmt.Errorf("spaceRepo.SetTypePrice: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
 		return false, fmt.Errorf("spaceRepo.SetTypePrice: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("spaceRepo.SetTypePrice: commit: %w", err)
 	}
 	return n > 0, nil
 }

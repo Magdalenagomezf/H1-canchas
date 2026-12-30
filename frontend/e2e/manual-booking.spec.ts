@@ -121,10 +121,9 @@ test('the price is set once for the whole type', async ({ page }) => {
 
 test('staff collects a manual booking in cash from the panel', async ({ page }) => {
   const customerName = `E2E Cobro ${uniqueTag()}`;
-  const slots: { id: number; label: string }[] = await (await admin.get(`/spaces/${space.id}/slots?date=${today}`)).json();
-  const slotId = slots.find((s) => s.label === space.slotLabel)!.id;
+  const time = await addExclusiveTime(admin, space);
   const created = await admin.post('/bookings/manual', {
-    data: { space_id: space.id, slot_id: slotId, booking_date: today, customer_name: customerName, customer_phone: '3515550000' },
+    data: { ...time, booking_date: today, customer_name: customerName, customer_phone: '3515550000' },
   });
   expect(created.status()).toBe(201);
 
@@ -155,10 +154,9 @@ test('staff collects a manual booking in cash from the panel', async ({ page }) 
 
 test('the admin voids a collect made by mistake from the panel', async ({ page }) => {
   const customerName = `E2E Anular ${uniqueTag()}`;
-  const slots: { id: number; label: string }[] = await (await admin.get(`/spaces/${space.id}/slots?date=${today}`)).json();
-  const slotId = slots.find((s) => s.label === space.slotLabel)!.id;
+  const time = await addExclusiveTime(admin, space);
   const created = await admin.post('/bookings/manual', {
-    data: { space_id: space.id, slot_id: slotId, booking_date: today, customer_name: customerName, customer_phone: '3515550001' },
+    data: { ...time, booking_date: today, customer_name: customerName, customer_phone: '3515550001' },
   });
   expect(created.status()).toBe(201);
   const { id, deposit_amount: deposit }: { id: number; deposit_amount: number } = await created.json();
@@ -195,10 +193,9 @@ test('the admin voids a collect made by mistake from the panel', async ({ page }
 // collect can't be confirmed: otherwise the reason field would only show after a failed attempt.
 test('the collect waits to know whether today is closed, then asks why it is collected late', async ({ page }) => {
   const customerName = `E2E Tarde ${uniqueTag()}`;
-  const slots: { id: number; label: string }[] = await (await admin.get(`/spaces/${space.id}/slots?date=${today}`)).json();
-  const slotId = slots.find((s) => s.label === space.slotLabel)!.id;
+  const time = await addExclusiveTime(admin, space);
   const created = await admin.post('/bookings/manual', {
-    data: { space_id: space.id, slot_id: slotId, booking_date: today, customer_name: customerName, customer_phone: '3515550002' },
+    data: { ...time, booking_date: today, customer_name: customerName, customer_phone: '3515550002' },
   });
   expect(created.status()).toBe(201);
 

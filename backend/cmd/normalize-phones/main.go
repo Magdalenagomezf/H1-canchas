@@ -26,7 +26,7 @@ import (
 )
 
 // maintenancePlaceholder is what maintenance blocks store in customer_phone
-// (see BookingBatchService.CreateMaintenanceBatch). It is not a real phone.
+// (see BookingBatchService.CreateMaintenanceByType). It is not a real phone.
 const maintenancePlaceholder = "-"
 
 type row struct {

@@ -36,7 +36,7 @@ El prototipo ya los muestra.
 - Al reservar, el mismo panel muestra el turno elegido, sin ventana encima.
 
 ## Disponibilidad y reserva: el cambio de fondo
-Hoy se reserva un `space_id` con un `slot_id`. En el diseño nuevo la persona elige **tipo de espacio, día y hora**, y el sistema asigna cuál.
+Hasta el paso 5 se podía reservar un `space_id` con un `slot_id`; ahora la API lo rechaza. La persona elige **tipo de espacio, día y hora**, y el sistema asigna cuál.
 
 - Un horario está libre si queda al menos un espacio activo de ese tipo sin reserva en esa fecha y hora.
 - Los turnos se agrupan por hora de inicio y fin, no por `slot_id`: cada espacio tiene los suyos.

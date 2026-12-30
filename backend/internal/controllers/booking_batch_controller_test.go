@@ -17,30 +17,14 @@ import (
 
 // mockBookingBatchService implements bookingBatchServiceI for controller tests.
 type mockBookingBatchService struct {
-	byType byTypeCall // type_target_test.go
+	byType byTypeCall // booking_by_type_test.go
 
-	recurringFn func(ctx context.Context, createdBy, spaceID, slotID int64, weekday int,
-		customerName, customerPhone string, startDate, endDate time.Time, note string,
+	recurringFn func(createdBy int64, weekday int, startDate, endDate time.Time,
 	) (*domain.BookingBatch, []time.Time, []time.Time, error)
-	maintenanceFn func(ctx context.Context, createdBy, spaceID int64, slotID *int64,
-		startDate, endDate time.Time, reason string,
+	maintenanceFn func(startDate, endDate time.Time, reason string,
 	) (*domain.BookingBatch, []time.Time, []time.Time, error)
 	cancelFn func(ctx context.Context, batchID int64) error
 	getAllFn func(ctx context.Context, batchType *string) ([]domain.BookingBatchDetail, error)
-}
-
-func (m *mockBookingBatchService) CreateRecurringTeacherBatch(
-	ctx context.Context, createdBy int64, spaceID, slotID int64, weekday int,
-	customerName, customerPhone string, startDate, endDate time.Time, note string,
-) (*domain.BookingBatch, []time.Time, []time.Time, error) {
-	return m.recurringFn(ctx, createdBy, spaceID, slotID, weekday, customerName, customerPhone, startDate, endDate, note)
-}
-
-func (m *mockBookingBatchService) CreateMaintenanceBatch(
-	ctx context.Context, createdBy int64, spaceID int64, slotID *int64,
-	startDate, endDate time.Time, reason string,
-) (*domain.BookingBatch, []time.Time, []time.Time, error) {
-	return m.maintenanceFn(ctx, createdBy, spaceID, slotID, startDate, endDate, reason)
 }
 
 func (m *mockBookingBatchService) CancelBatch(ctx context.Context, batchID int64) error {
@@ -81,7 +65,7 @@ func day(s string) time.Time {
 
 func validRecurringBody() map[string]any {
 	return map[string]any{
-		"space_id": 3, "slot_id": 7, "weekday": 0,
+		"space_type": "cancha_padel", "start_time": "18:00", "end_time": "19:00", "weekday": 0,
 		"customer_name": "Prof. Ana", "customer_phone": "+5493511234567",
 		"start_date": "2026-06-07", "end_date": "2026-06-21", "note": "clases",
 	}
@@ -91,16 +75,15 @@ func validRecurringBody() map[string]any {
 
 func TestBookingBatchController_CreateRecurring_Created(t *testing.T) {
 	weekday := 0
-	var gotCreatedBy, gotSpace, gotSlot int64
+	spaceType := domain.SpaceTypePadel
+	var gotCreatedBy int64
 	var gotWeekday int
 	var gotStart, gotEnd time.Time
 	svc := &mockBookingBatchService{
-		recurringFn: func(_ context.Context, createdBy, spaceID, slotID int64, wd int,
-			_, _ string, start, end time.Time, _ string,
-		) (*domain.BookingBatch, []time.Time, []time.Time, error) {
-			gotCreatedBy, gotSpace, gotSlot, gotWeekday, gotStart, gotEnd = createdBy, spaceID, slotID, wd, start, end
+		recurringFn: func(createdBy int64, wd int, start, end time.Time) (*domain.BookingBatch, []time.Time, []time.Time, error) {
+			gotCreatedBy, gotWeekday, gotStart, gotEnd = createdBy, wd, start, end
 			batch := &domain.BookingBatch{
-				ID: 9, Type: domain.BatchTypeRecurringTeacher, Weekday: &weekday,
+				ID: 9, Type: domain.BatchTypeRecurringTeacher, SpaceType: &spaceType, Weekday: &weekday,
 				StartDate: start, EndDate: end, Status: domain.BatchStatusActive,
 			}
 			return batch, []time.Time{day("2026-06-07"), day("2026-06-21")}, []time.Time{day("2026-06-14")}, nil
@@ -113,8 +96,8 @@ func TestBookingBatchController_CreateRecurring_Created(t *testing.T) {
 		t.Fatalf("got %d, want 201: %s", w.Code, w.Body.String())
 	}
 	// Weekday 0 (Sunday) is valid: the pointer in the DTO must not treat it as missing.
-	if gotCreatedBy != 42 || gotSpace != 3 || gotSlot != 7 || gotWeekday != 0 {
-		t.Errorf("service got createdBy=%d space=%d slot=%d weekday=%d", gotCreatedBy, gotSpace, gotSlot, gotWeekday)
+	if gotCreatedBy != 42 || gotWeekday != 0 {
+		t.Errorf("service got createdBy=%d weekday=%d", gotCreatedBy, gotWeekday)
 	}
 	if !gotStart.Equal(day("2026-06-07")) || !gotEnd.Equal(day("2026-06-21")) {
 		t.Errorf("service got dates %v..%v", gotStart, gotEnd)
@@ -123,7 +106,7 @@ func TestBookingBatchController_CreateRecurring_Created(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if resp.Batch.ID != 9 || resp.Batch.Space.ID != 3 || resp.Batch.Slot == nil || resp.Batch.Slot.ID != 7 {
+	if resp.Batch.ID != 9 || resp.Batch.Space.Type != domain.SpaceTypePadel || !resp.Batch.ByType {
 		t.Errorf("unexpected batch: %+v", resp.Batch)
 	}
 	if resp.Batch.StartDate != "2026-06-07" || resp.Batch.EndDate != "2026-06-21" {
@@ -160,8 +143,7 @@ func TestBookingBatchController_CreateRecurring_RejectedBeforeTheService(t *test
 		t.Run(tc.name, func(t *testing.T) {
 			called := false
 			svc := &mockBookingBatchService{
-				recurringFn: func(context.Context, int64, int64, int64, int, string, string, time.Time, time.Time, string,
-				) (*domain.BookingBatch, []time.Time, []time.Time, error) {
+				recurringFn: func(int64, int, time.Time, time.Time) (*domain.BookingBatch, []time.Time, []time.Time, error) {
 					called = true
 					return nil, nil, nil, nil
 				},
@@ -179,32 +161,31 @@ func TestBookingBatchController_CreateRecurring_RejectedBeforeTheService(t *test
 
 // --- CreateBlock ---
 
-func TestBookingBatchController_CreateBlock_WholeSpace(t *testing.T) {
-	var gotSlot *int64
-	gotSlotSet := false
+func TestBookingBatchController_CreateBlock_WholeDay(t *testing.T) {
+	spaceType := domain.SpaceTypePadel
 	var gotReason string
 	svc := &mockBookingBatchService{
-		maintenanceFn: func(_ context.Context, _, _ int64, slotID *int64, start, end time.Time, reason string,
-		) (*domain.BookingBatch, []time.Time, []time.Time, error) {
-			gotSlot, gotSlotSet, gotReason = slotID, true, reason
-			batch := &domain.BookingBatch{ID: 5, Type: domain.BatchTypeMaintenance, StartDate: start, EndDate: end}
+		maintenanceFn: func(start, end time.Time, reason string) (*domain.BookingBatch, []time.Time, []time.Time, error) {
+			gotReason = reason
+			batch := &domain.BookingBatch{ID: 5, Type: domain.BatchTypeMaintenance, SpaceType: &spaceType, StartDate: start, EndDate: end}
 			return batch, []time.Time{start}, nil, nil
 		},
 	}
-	body := map[string]any{"space_id": 3, "start_date": "2026-06-07", "end_date": "2026-06-07", "reason": "pintura"}
+	body := map[string]any{"space_type": "cancha_padel", "scope": "one", "start_date": "2026-06-07", "end_date": "2026-06-07", "reason": "pintura"}
 
 	w := doJSON(newBatchRouter(svc, 42), http.MethodPost, "/bookings/block", body)
 
 	if w.Code != http.StatusCreated {
 		t.Fatalf("got %d, want 201: %s", w.Code, w.Body.String())
 	}
-	if !gotSlotSet || gotSlot != nil || gotReason != "pintura" {
-		t.Errorf("service got slot=%v reason=%q", gotSlot, gotReason)
+	// No times means the whole day.
+	if want := (domain.TypeSlot{SpaceType: spaceType}); svc.byType.slot != want || gotReason != "pintura" {
+		t.Errorf("service got slot=%+v reason=%q", svc.byType.slot, gotReason)
 	}
 	var resp dto.CreateBatchResponse
 	json.Unmarshal(w.Body.Bytes(), &resp)
-	if resp.Batch.Slot != nil {
-		t.Errorf("a whole-space block has no slot, got %+v", resp.Batch.Slot)
+	if resp.Batch.StartTime != nil || resp.Batch.EndTime != nil {
+		t.Errorf("a whole-day block has no times, got %+v", resp.Batch)
 	}
 	if resp.Batch.Type != domain.BatchTypeMaintenance || len(resp.CreatedDates) != 1 || len(resp.SkippedDates) != 0 {
 		t.Errorf("unexpected response: %+v", resp)
@@ -218,16 +199,15 @@ func TestBookingBatchController_CreateBlock_RejectedBeforeTheService(t *testing.
 		userID int64
 		want   int
 	}{
-		{"missing reason", map[string]any{"space_id": 3, "start_date": "2026-06-07", "end_date": "2026-06-07"}, 42, http.StatusBadRequest},
-		{"bad date", map[string]any{"space_id": 3, "start_date": "mañana", "end_date": "2026-06-07", "reason": "x"}, 42, http.StatusBadRequest},
-		{"no user in the token", map[string]any{"space_id": 3, "start_date": "2026-06-07", "end_date": "2026-06-07", "reason": "x"}, 0, http.StatusUnauthorized},
+		{"missing reason", map[string]any{"space_type": "cancha_padel", "scope": "one", "start_date": "2026-06-07", "end_date": "2026-06-07"}, 42, http.StatusBadRequest},
+		{"bad date", map[string]any{"space_type": "cancha_padel", "scope": "one", "start_date": "mañana", "end_date": "2026-06-07", "reason": "x"}, 42, http.StatusBadRequest},
+		{"no user in the token", map[string]any{"space_type": "cancha_padel", "scope": "one", "start_date": "2026-06-07", "end_date": "2026-06-07", "reason": "x"}, 0, http.StatusUnauthorized},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			called := false
 			svc := &mockBookingBatchService{
-				maintenanceFn: func(context.Context, int64, int64, *int64, time.Time, time.Time, string,
-				) (*domain.BookingBatch, []time.Time, []time.Time, error) {
+				maintenanceFn: func(time.Time, time.Time, string) (*domain.BookingBatch, []time.Time, []time.Time, error) {
 					called = true
 					return nil, nil, nil, nil
 				},
@@ -258,7 +238,6 @@ func TestBookingBatchController_ServiceErrorsMapToStatus(t *testing.T) {
 		{service.ErrInvalidDateRange, http.StatusBadRequest},
 		{service.ErrDateRangeTooLong, http.StatusBadRequest},
 		{service.ErrInvalidBookingDate, http.StatusBadRequest},
-		{service.ErrSlotDoesNotBelong, http.StatusBadRequest},
 		{service.ErrNotFound, http.StatusNotFound},
 		{service.ErrBatchNotFound, http.StatusNotFound},
 		{service.ErrBatchAlreadyCancelled, http.StatusConflict},
@@ -267,8 +246,7 @@ func TestBookingBatchController_ServiceErrorsMapToStatus(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.err.Error(), func(t *testing.T) {
 			svc := &mockBookingBatchService{
-				recurringFn: func(context.Context, int64, int64, int64, int, string, string, time.Time, time.Time, string,
-				) (*domain.BookingBatch, []time.Time, []time.Time, error) {
+				recurringFn: func(int64, int, time.Time, time.Time) (*domain.BookingBatch, []time.Time, []time.Time, error) {
 					return nil, nil, nil, tc.err
 				},
 			}

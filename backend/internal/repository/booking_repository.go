@@ -12,7 +12,6 @@ import (
 	"H1-canchas/pkg/database"
 
 	"github.com/jmoiron/sqlx"
-	"github.com/lib/pq"
 )
 
 type bookingRepo struct {
@@ -27,114 +26,6 @@ func NewBookingRepository(db *sqlx.DB) *bookingRepo {
 // El service la maneja: hace commit si todo sale bien, rollback si algo falla.
 func (r *bookingRepo) BeginTx(ctx context.Context) (database.Tx, error) {
 	return r.db.BeginTxx(ctx, nil)
-}
-
-// ExistsActiveBooking verifica si ya existe una reserva activa
-// para el mismo space + slot + fecha.
-// Una reserva activa es pending o confirmed.
-// Las reservas cancelled/completed no bloquean disponibilidad.
-func (r *bookingRepo) ExistsActiveBooking(ctx context.Context, spaceID, slotID int64, date time.Time) (bool, error) {
-	query := `
-		SELECT EXISTS (
-			SELECT 1
-			FROM bookings
-			WHERE space_id = $1
-			AND slot_id = $2
-			AND booking_date = $3
-			AND status IN ('pending', 'confirmed')
-		)`
-
-	var exists bool
-	err := r.db.GetContext(ctx, &exists, query, spaceID, slotID, date)
-	if err != nil {
-		return false, fmt.Errorf("bookingRepo.ExistsActiveBooking: %w", err)
-	}
-
-	return exists, nil
-}
-
-// SlotBelongsToSpace verifica que el slot exista, esté activo
-// y pertenezca al space indicado.
-// Esto es importante porque bookings tiene FK separadas:
-// una a spaces y otra a space_slots, pero eso no asegura por sí solo
-// que el slot corresponda a ese space.
-func (r *bookingRepo) SlotBelongsToSpace(ctx context.Context, spaceID, slotID int64) (bool, error) {
-	query := `
-		SELECT EXISTS (
-			SELECT 1
-			FROM space_slots
-			WHERE id = $1
-			AND space_id = $2
-			AND is_active = true
-		)`
-
-	var exists bool
-	err := r.db.GetContext(ctx, &exists, query, slotID, spaceID)
-	if err != nil {
-		return false, fmt.Errorf("bookingRepo.SlotBelongsToSpace: %w", err)
-	}
-
-	return exists, nil
-}
-
-// Create inserta una reserva nueva dentro de una transacción.
-// Se espera que el service haya validado antes:
-// - que el space exista
-// - que el slot pertenezca al space
-// - que aparentemente esté disponible
-//
-// De todos modos, PostgreSQL sigue siendo la defensa final
-// gracias al índice unique_active_booking.
-func (r *bookingRepo) Create(ctx context.Context, tx database.Tx, b *domain.Booking) (int64, error) {
-	query := `
-		INSERT INTO bookings (
-			customer_user_id,
-			created_by,
-			customer_name,
-			customer_phone,
-			space_id,
-			slot_id,
-			booking_date,
-			status,
-			total_price,
-			deposit_amount,
-			expires_at,
-			balance_amount,
-			batch_id
-		)
-		VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
-		)
-		RETURNING id`
-
-	var id int64
-	err := tx.QueryRowContext(
-		ctx,
-		query,
-		b.CustomerUserID,
-		b.CreatedBy,
-		b.CustomerName,
-		b.CustomerPhone,
-		b.SpaceID,
-		b.SlotID,
-		b.BookingDate,
-		b.Status,
-		b.TotalPrice,
-		b.DepositAmount,
-		b.ExpiresAt,
-		b.BalanceAmount,
-		b.BatchID,
-	).Scan(&id)
-
-	var pqErr *pq.Error
-	if errors.As(err, &pqErr) && pqErr.Constraint == "unique_active_booking" {
-		return 0, domain.ErrDuplicateBooking
-	}
-	if err != nil {
-		return 0, fmt.Errorf("bookingRepo.Create: %w", err)
-	}
-
-	return id, nil
 }
 
 // GetByID busca una reserva por ID.
@@ -510,36 +401,6 @@ func (r *bookingRepo) MarkUnpaidManually(ctx context.Context, tx database.Tx, id
 	return true, nil
 }
 
-// ExpirePendingBookings transiciona a 'expired' las reservas pending
-// de un space+slot+fecha puntual cuyo hold (expires_at) ya venció.
-// Se corre antes de ExistsActiveBooking en Create: como el índice único
-// parcial no puede expresar una condición por tiempo (NOW() no es
-// IMMUTABLE), la liberación del hold se hace transicionando activamente
-// las filas vencidas.
-func (r *bookingRepo) ExpirePendingBookings(ctx context.Context, spaceID, slotID int64, date time.Time) (int64, error) {
-	query := `
-		UPDATE bookings
-		SET status = 'expired'
-		WHERE space_id = $1
-		AND slot_id = $2
-		AND booking_date = $3
-		AND status = 'pending'
-		AND expires_at IS NOT NULL
-		AND expires_at < now()`
-
-	result, err := r.db.ExecContext(ctx, query, spaceID, slotID, date)
-	if err != nil {
-		return 0, fmt.Errorf("bookingRepo.ExpirePendingBookings: %w", err)
-	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("bookingRepo.ExpirePendingBookings rows affected: %w", err)
-	}
-
-	return rowsAffected, nil
-}
-
 const expireStaleHoldsQuery = `
 	UPDATE bookings
 	SET status = 'expired'
@@ -547,10 +408,10 @@ const expireStaleHoldsQuery = `
 	AND expires_at IS NOT NULL
 	AND expires_at < now()`
 
-// ExpireAllStalePending es un sweep global (housekeeping) para un ticker
-// de background: transiciona a 'expired' cualquier reserva pending cuyo
-// hold ya venció, sin filtrar por space/slot/fecha. No es la garantía de
-// corrección — eso lo da el sweep acotado de ExpirePendingBookings.
+// ExpireAllStalePending transiciona a 'expired' cualquier reserva pending cuyo hold
+// ya venció, sin filtrar por space/slot/fecha. Corre en el ticker de background y
+// antes de cada reserva: el índice único parcial no puede mirar la hora, así que
+// un hold vencido ocupa el turno hasta que se transiciona.
 func (r *bookingRepo) ExpireAllStalePending(ctx context.Context) (int64, error) {
 	result, err := r.db.ExecContext(ctx, expireStaleHoldsQuery)
 	if err != nil {
@@ -563,18 +424,6 @@ func (r *bookingRepo) ExpireAllStalePending(ctx context.Context) (int64, error) 
 	}
 
 	return rowsAffected, nil
-}
-
-// SetBatchID etiqueta una reserva ya creada como parte de un booking_batch
-// (turno fijo o bloqueo de mantenimiento). Se llama justo después de crearla
-// vía BookingService.CreateManual, que no conoce el concepto de batch.
-func (r *bookingRepo) SetBatchID(ctx context.Context, bookingID, batchID int64) error {
-	query := `UPDATE bookings SET batch_id = $1 WHERE id = $2`
-
-	if _, err := r.db.ExecContext(ctx, query, batchID, bookingID); err != nil {
-		return fmt.Errorf("bookingRepo.SetBatchID: %w", err)
-	}
-	return nil
 }
 
 // CancelFutureByBatch cancela todas las reservas activas (pending/confirmed)

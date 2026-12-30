@@ -359,25 +359,6 @@ func TestByType_BatchAgainstConcurrentBookings(t *testing.T) {
 	}
 }
 
-// Booking a given space that someone else just took is a known error, not a
-// generic one.
-func TestBookingRepo_Create_DuplicateIsTyped(t *testing.T) {
-	truncateAll(t)
-	repo := repository.NewBookingRepository(testDB)
-	userID, spaceID := seedUser(t), seedSpace(t)
-	slotID := seedSlot(t, spaceID)
-	createBooking(t, repo, newPendingBooking(spaceID, slotID, userID))
-
-	tx, err := repo.BeginTx(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback()
-	if _, err := repo.Create(context.Background(), tx, newPendingBooking(spaceID, slotID, userID)); err != domain.ErrDuplicateBooking {
-		t.Errorf("err = %v, want ErrDuplicateBooking", err)
-	}
-}
-
 // Two batches over the same dates while customers hold some of them: both must
 // finish. A batch that goes back to an earlier date after booking a later one
 // would wait for the other batch while the other waits for it (deadlock).

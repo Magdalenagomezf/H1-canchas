@@ -9,15 +9,16 @@ const (
 )
 
 // TypeSlotFields asks for a type of space and a time, and lets the system
-// assign the space. Times are "HH:MM" or "HH:MM:SS".
+// assign the space. Times are "HH:MM" or "HH:MM:SS". Nobody chooses the space:
+// asking for one is an error, instead of being ignored and booking another.
 type TypeSlotFields struct {
-	SpaceType string `json:"space_type"`
+	SpaceType string `json:"space_type" binding:"required"`
 	StartTime string `json:"start_time"`
 	EndTime   string `json:"end_time"`
-}
 
-// ByType says whether the request is by type of space.
-func (f TypeSlotFields) ByType() bool { return f.SpaceType != "" }
+	SpaceID *int64 `json:"space_id" binding:"isdefault"`
+	SlotID  *int64 `json:"slot_id" binding:"isdefault"`
+}
 
 func (f TypeSlotFields) TypeSlot() domain.TypeSlot {
 	return domain.TypeSlot{SpaceType: f.SpaceType, StartTime: f.StartTime, EndTime: f.EndTime}

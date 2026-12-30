@@ -17,28 +17,14 @@ import (
 
 // mockBookingService implements bookingServiceI for controller tests.
 type mockBookingService struct {
-	byType byTypeCall // type_target_test.go
+	byType byTypeCall // booking_by_type_test.go
 
-	createFn        func(ctx context.Context, customerUserID int64, spaceID, slotID int64, date time.Time) (*domain.Booking, error)
-	createManualFn  func(ctx context.Context, createdBy int64, spaceID, slotID int64, date time.Time, customerName, customerPhone string) (*domain.Booking, error)
 	getMyBookingsFn func(ctx context.Context, userID int64) ([]domain.BookingDetail, error)
-	getAllFn         func(ctx context.Context, date *time.Time) ([]domain.BookingDetail, error)
+	getAllFn        func(ctx context.Context, date *time.Time) ([]domain.BookingDetail, error)
 	cancelFn        func(ctx context.Context, bookingID, requesterID int64, requesterRole string) error
 	getByIDFn       func(ctx context.Context, bookingID, requesterID int64, requesterRole string) (*domain.BookingDetail, error)
 }
 
-func (m *mockBookingService) Create(ctx context.Context, customerUserID int64, spaceID, slotID int64, date time.Time) (*domain.Booking, error) {
-	if m.createFn != nil {
-		return m.createFn(ctx, customerUserID, spaceID, slotID, date)
-	}
-	return &domain.Booking{ID: 1}, nil
-}
-func (m *mockBookingService) CreateManual(ctx context.Context, createdBy int64, spaceID, slotID int64, date time.Time, customerName, customerPhone string) (*domain.Booking, error) {
-	if m.createManualFn != nil {
-		return m.createManualFn(ctx, createdBy, spaceID, slotID, date, customerName, customerPhone)
-	}
-	return &domain.Booking{ID: 1}, nil
-}
 func (m *mockBookingService) GetMyBookings(ctx context.Context, userID int64) ([]domain.BookingDetail, error) {
 	if m.getMyBookingsFn != nil {
 		return m.getMyBookingsFn(ctx, userID)
@@ -198,7 +184,7 @@ func TestBookingController_Create_InvalidJSON(t *testing.T) {
 
 func TestBookingController_Create_InvalidDateFormat(t *testing.T) {
 	r := newBookingRouter(&mockBookingService{}, 1, domain.RoleCustomer)
-	body, _ := json.Marshal(map[string]any{"space_id": 1, "slot_id": 1, "booking_date": "15/06/2026"})
+	body, _ := json.Marshal(map[string]any{"space_type": "cancha_padel", "start_time": "18:00", "end_time": "19:00", "booking_date": "15/06/2026"})
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/bookings", bytes.NewReader(body)))
 	if w.Code != http.StatusBadRequest {
@@ -207,13 +193,9 @@ func TestBookingController_Create_InvalidDateFormat(t *testing.T) {
 }
 
 func TestBookingController_Create_SlotNotAvailable(t *testing.T) {
-	svc := &mockBookingService{
-		createFn: func(_ context.Context, _ int64, _, _ int64, _ time.Time) (*domain.Booking, error) {
-			return nil, service.ErrSlotNotAvailable
-		},
-	}
+	svc := &mockBookingService{byType: byTypeCall{err: service.ErrSlotNotAvailable}}
 	r := newBookingRouter(svc, 1, domain.RoleCustomer)
-	body, _ := json.Marshal(map[string]any{"space_id": 1, "slot_id": 1, "booking_date": "2027-01-15"})
+	body, _ := json.Marshal(map[string]any{"space_type": "cancha_padel", "start_time": "18:00", "end_time": "19:00", "booking_date": "2027-01-15"})
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/bookings", bytes.NewReader(body)))
 	if w.Code != http.StatusConflict {
@@ -223,15 +205,12 @@ func TestBookingController_Create_SlotNotAvailable(t *testing.T) {
 
 func TestBookingController_Create_Success(t *testing.T) {
 	svc := &mockBookingService{
-		createFn: func(_ context.Context, _ int64, _, _ int64, _ time.Time) (*domain.Booking, error) {
-			return &domain.Booking{ID: 42}, nil
-		},
 		getByIDFn: func(_ context.Context, bookingID, _ int64, _ string) (*domain.BookingDetail, error) {
 			return &domain.BookingDetail{ID: bookingID, Status: domain.BookingStatusPending}, nil
 		},
 	}
 	r := newBookingRouter(svc, 1, domain.RoleCustomer)
-	body, _ := json.Marshal(map[string]any{"space_id": 1, "slot_id": 1, "booking_date": "2027-01-15"})
+	body, _ := json.Marshal(map[string]any{"space_type": "cancha_padel", "start_time": "18:00", "end_time": "19:00", "booking_date": "2027-01-15"})
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/bookings", bytes.NewReader(body)))
 	if w.Code != http.StatusCreated {

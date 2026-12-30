@@ -23,13 +23,6 @@ test.afterEach(async () => {
   await admin.dispose();
 });
 
-async function slotIdOf(api: APIRequestContext, s: TestSpace): Promise<number> {
-  const slots: { id: number; label: string }[] = await (await api.get(`/spaces/${s.id}/slots?date=${tomorrow}`)).json();
-  const slot = slots.find((x) => x.label === s.slotLabel);
-  if (!slot) throw new Error(`slot ${s.slotLabel} not found in space ${s.id}`);
-  return slot.id;
-}
-
 test('public endpoints return the space and slot fields the frontend reads', async () => {
   const anon = await apiAs();
 
@@ -161,12 +154,12 @@ test('a password reset check rejects a missing or made-up token', async () => {
 });
 
 test('a booked slot becomes unavailable and a second booking gets 409', async () => {
-  const slotId = await slotIdOf(admin, space);
+  const target = await addExclusiveTime(admin, space);
   const first = await registerCustomer('API Primero');
   const second = await registerCustomer('API Segundo');
   const firstApi = await loginAs(first.phone, first.password);
   const secondApi = await loginAs(second.phone, second.password);
-  const booking = { space_id: space.id, slot_id: slotId, booking_date: tomorrow };
+  const booking = { ...target, booking_date: tomorrow };
 
   const created = await firstApi.post('/bookings', { data: booking });
   expect(created.status()).toBe(201);
@@ -178,9 +171,9 @@ test('a booked slot becomes unavailable and a second booking gets 409', async ()
     space: { id: space.id },
   });
 
-  const slots: { id: number; available: boolean }[] =
+  const slots: { start_time?: string; available: boolean }[] =
     await (await secondApi.get(`/spaces/${space.id}/slots?date=${tomorrow}`)).json();
-  expect(slots.find((s) => s.id === slotId)?.available).toBe(false);
+  expect(slots.find((s) => s.start_time?.includes(target.start_time))?.available).toBe(false);
 
   const conflict = await secondApi.post('/bookings', { data: booking });
   expect(conflict.status()).toBe(409);
@@ -227,7 +220,10 @@ test('booking by type assigns a space and never tells how many are left', async 
   expect((await typeSlot(anon, target)).slot?.available).toBe(false);
   expect((await secondApi.post('/bookings', { data: booking })).status()).toBe(409);
 
+  // Nobody chooses the space: asking for one is an error, with or without the type.
   expect((await secondApi.post('/bookings', { data: { ...booking, space_id: space.id } })).status()).toBe(400);
+  const bySpace = { space_id: space.id, slot_id: 1, booking_date: tomorrow };
+  expect((await secondApi.post('/bookings', { data: bySpace })).status()).toBe(400);
   expect((await secondApi.post('/bookings', { data: { ...booking, start_time: '02:59' } })).status()).toBe(400);
   expect((await anon.get(`/availability?type=tenis&date=${tomorrow}`)).status()).toBe(400);
   expect((await anon.get('/availability?type=cancha_padel')).status()).toBe(400);
@@ -301,14 +297,14 @@ test('staff book, repeat and block by type of space', async () => {
 });
 
 test("a customer cannot see another customer's booking, staff can", async () => {
-  const slotId = await slotIdOf(admin, space);
+  const target = await addExclusiveTime(admin, space);
   const owner = await registerCustomer('API Duenio');
   const other = await registerCustomer('API Otro');
   const ownerApi = await loginAs(owner.phone, owner.password);
   const otherApi = await loginAs(other.phone, other.password);
 
   const created = await ownerApi.post('/bookings', {
-    data: { space_id: space.id, slot_id: slotId, booking_date: tomorrow },
+    data: { ...target, booking_date: tomorrow },
   });
   expect(created.status()).toBe(201);
   const { id } = await created.json();
@@ -323,17 +319,16 @@ test("a customer cannot see another customer's booking, staff can", async () => 
 });
 
 test('staff manual booking is confirmed and validates its input', async () => {
-  const slotId = await slotIdOf(admin, space);
+  const target = await addExclusiveTime(admin, space);
 
   const invalid = await admin.post('/bookings/manual', {
-    data: { space_id: space.id, slot_id: slotId, booking_date: tomorrow, customer_phone: uniquePhone() },
+    data: { ...target, booking_date: tomorrow, customer_phone: uniquePhone() },
   });
   expect(invalid.status()).toBe(400);
 
   const created = await admin.post('/bookings/manual', {
     data: {
-      space_id: space.id,
-      slot_id: slotId,
+      ...target,
       booking_date: tomorrow,
       customer_name: 'API Manual',
       customer_phone: uniquePhone(),
@@ -394,9 +389,9 @@ test('the cash close recount is admin only and needs a closed day and a reason',
 // could keep cash and leave the close square). The collect lands on today, which may already be
 // closed in QA: the admin then sends a reason, which an open day ignores.
 test('only the admin voids a collect, always with a reason, and the day lists the void', async () => {
-  const slotId = await slotIdOf(admin, space);
+  const target = await addExclusiveTime(admin, space);
   const created = await admin.post('/bookings/manual', {
-    data: { space_id: space.id, slot_id: slotId, booking_date: tomorrow, customer_name: 'API Void', customer_phone: uniquePhone() },
+    data: { ...target, booking_date: tomorrow, customer_name: 'API Void', customer_phone: uniquePhone() },
   });
   expect(created.status()).toBe(201);
   const id: number = (await created.json()).id;

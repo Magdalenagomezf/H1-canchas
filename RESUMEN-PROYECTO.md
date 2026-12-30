@@ -197,7 +197,7 @@ pending ──► confirmed ──► completed
 
 - **pending:** creada por el cliente desde la web. Tiene un hold de 20 minutos para pagar la seña.
 - **confirmed:** la seña se acreditó (vía webhook de Mercado Pago), o es una reserva manual del staff / generada por un batch (directo).
-- **expired:** la seña no se pagó dentro del hold. El slot se libera. Un sweep en background (`main.go`) hace la transición periódicamente, y además el service expira las reservas vencidas de un slot antes de crear una nueva en ese mismo slot.
+- **expired:** la seña no se pagó dentro del hold. El slot se libera. Un sweep en background (`main.go`) hace la transición periódicamente, y además se expiran las reservas vencidas antes de crear una nueva.
 - **completed:** turno finalizado (endpoint diferido).
 - **cancelled:** cancelada por el cliente o el staff.
 
@@ -205,10 +205,10 @@ pending ──► confirmed ──► completed
 
 ## Protección contra doble reserva
 
-1. **Chequeo en el service** (`ExistsActiveBooking`) antes del INSERT.
+1. **Un solo INSERT que busca y reserva** un espacio libre de ese tipo (`CreateInFreeSpace` en `repository/booking_by_type.go`). Nadie elige el espacio: la API rechaza con 400 un pedido con `space_id` o `slot_id`.
 2. **Índice único en PostgreSQL** (`unique_active_booking` sobre `space_id + slot_id + booking_date` para status `pending`/`confirmed`) como defensa final.
 
-Si dos requests llegan al mismo tiempo, el primero inserta y el segundo falla en la constraint (409).
+Si dos requests llegan al mismo tiempo por el mismo espacio, el primero lo toma y el segundo prueba con el siguiente; si no queda ninguno, responde 409.
 
 ---
 
@@ -405,7 +405,5 @@ Todo funciona en local; en producción falta:
 ## Limitaciones conocidas (post-MVP)
 
 - **Disponibilidad por día de semana:** No hay soporte para "este slot no está disponible los domingos". Requeriría agregar `day_of_week` a slots o una tabla de schedules.
-- **SELECT FOR UPDATE:** El chequeo de disponibilidad ocurre fuera de la transacción. Para alta concurrencia se debería hacer dentro del `tx`. Para el volumen actual del MVP es suficiente el índice único.
 - **JWT no revocable:** Si se desactiva un usuario, su token sigue válido hasta que expire (24hs).
 - **Sin refresh token:** El usuario queda deslogueado al expirar el JWT sin aviso.
-- **Creación de batches no transaccional:** Turnos fijos y bloqueos crean sus reservas una por una. Si la base de datos falla a mitad de camino, quedan creadas las reservas que alcanzaron a insertarse y el batch queda incompleto. Se puede cancelar el batch y volver a crearlo. Para hacerlo atómico habría que envolver la creación en una única transacción.

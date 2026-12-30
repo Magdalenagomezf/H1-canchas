@@ -61,7 +61,7 @@ export function LandingNav({ solid = false, hideAccountLink = false }: LandingNa
     >
       <div className={cn(CONTAINER, 'flex h-16 items-center justify-between md:h-20')}>
         <Link to="/" className="flex items-center gap-3 text-paper">
-          <img src="/brand/club-h1-mark-white.svg" alt="Club H1" className="h-7 w-auto md:h-8" />
+          <img src="/brand/club-h1-icon.svg" alt="Club H1" className="size-11 md:size-14" />
           <span className={cn(MONO, 'hidden text-concrete sm:inline')}>Club</span>
         </Link>
 
@@ -104,7 +104,7 @@ export function LandingNav({ solid = false, hideAccountLink = false }: LandingNa
             >
               <SheetTitle className="sr-only">Menú</SheetTitle>
               <div className={cn(CONTAINER, 'flex h-16 items-center justify-between')}>
-                <img src="/brand/club-h1-mark-white.svg" alt="Club H1" className="h-7 w-auto" />
+                <img src="/brand/club-h1-icon.svg" alt="Club H1" className="size-11" />
                 <SheetClose
                   aria-label="Cerrar menú"
                   className="inline-flex size-10 items-center justify-center rounded-none text-paper outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"

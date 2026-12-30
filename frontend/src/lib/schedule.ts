@@ -50,6 +50,6 @@ export function restoreSelection(
   return pending;
 }
 
-/** The types of space the club has, always in the same order. */
-export const typesOf = (spaces: { type: SpaceType }[] | undefined): SpaceType[] =>
-  (Object.keys(TYPE_SLUG) as SpaceType[]).filter((type) => spaces?.some((s) => s.type === type));
+/** The types of space given, once each and always in the same order. */
+export const inOrder = (types: SpaceType[] | undefined): SpaceType[] =>
+  (Object.keys(TYPE_SLUG) as SpaceType[]).filter((type) => types?.includes(type));

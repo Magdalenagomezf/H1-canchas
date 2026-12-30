@@ -171,9 +171,7 @@ func main() {
 	r.GET("/health", controllers.NewHealthController(db, commit).Health)
 
 	// Rutas públicas
-	r.GET("/spaces", spaceController.GetAll)
-	r.GET("/spaces/:id", spaceController.GetByID)
-	r.GET("/spaces/:id/slots", spaceController.GetSlots)
+	r.GET("/space-types", spaceController.GetTypes)
 	r.GET("/availability", bookingCtrl.Availability)
 	// Lo llama Mercado Pago directamente, no puede requerir JWT del front.
 	r.POST("/payments/webhook", paymentCtrl.Webhook)
@@ -189,6 +187,11 @@ func main() {
 		protected.POST("/admin/users", middleware.RequireRole(domain.RoleAdmin), authCtrl.CreateStaff)
 		protected.PATCH("/admin/users/:id/role", middleware.RequireRole(domain.RoleAdmin), authCtrl.UpdateRole)
 		protected.DELETE("/admin/users/:id", middleware.RequireRole(domain.RoleAdmin), authCtrl.DeleteUser)
+		// Which spaces there are, and how many, is only for staff.
+		staffOnly := middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist)
+		protected.GET("/spaces", staffOnly, spaceController.GetAll)
+		protected.GET("/spaces/:id", staffOnly, spaceController.GetByID)
+		protected.GET("/spaces/:id/slots", staffOnly, spaceController.GetSlots)
 		protected.POST("/spaces", middleware.RequireRole(domain.RoleAdmin), spaceController.Create)
 		protected.PUT("/spaces/:id", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), spaceController.Update)
 		protected.PUT("/prices/:type", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), spaceController.SetTypePrice)

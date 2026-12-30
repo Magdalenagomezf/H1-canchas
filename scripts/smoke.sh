@@ -7,7 +7,7 @@
 #   1. GET /health answers 200 (API up and database reachable), and
 #   2. its "commit" matches expected_commit (prefix match, so a short SHA works;
 #      a "-dirty" build never matches), and
-#   3. GET /spaces answers 200 (a real query through the whole stack).
+#   3. GET /availability answers 200 (a real query through the whole stack).
 #
 # Retries /health to absorb cold starts and rollouts that still serve the old
 # commit. Tune with SMOKE_ATTEMPTS (default 18) and SMOKE_DELAY_SECONDS (default 10).
@@ -46,11 +46,11 @@ if [[ "$healthy" != true ]]; then
 fi
 echo "ok: /health 200, commit $commit"
 
-status="$(get /spaces)"
+status="$(get "/availability?type=cancha_padel&date=$(date -u +%F)")"
 if [[ "$status" != "200" ]]; then
-  echo "FAIL: GET /spaces returned $status"
+  echo "FAIL: GET /availability returned $status"
   cat "$body_file"; echo
   exit 1
 fi
-echo "ok: /spaces 200"
+echo "ok: /availability 200"
 echo "smoke test passed"

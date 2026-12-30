@@ -1,6 +1,11 @@
 import apiClient from './client';
 import type { Space, SpaceType } from '../types';
 
+/** What can be booked, for everyone. It never says how many spaces there are. */
+export const getSpaceTypes = (): Promise<SpaceType[]> =>
+  apiClient.get<SpaceType[]>('/space-types').then((r) => r.data);
+
+/** The spaces with their names, only for staff. */
 export const getSpaces = (): Promise<Space[]> =>
   apiClient.get<Space[]>('/spaces').then((r) => r.data);
 

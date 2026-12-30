@@ -23,15 +23,32 @@ test.afterEach(async () => {
   await admin.dispose();
 });
 
-test('public endpoints return the space and slot fields the frontend reads', async () => {
+test('everyone can see what can be booked, never which spaces there are', async () => {
+  const c = await registerCustomer('API Spaces');
   const anon = await apiAs();
+  const customer = await loginAs(c.phone, c.password);
 
-  const list = await anon.get('/spaces');
+  const types = await anon.get('/space-types');
+  expect(types.status()).toBe(200);
+  const listed: unknown[] = await types.json();
+  expect(listed.filter((type) => type === 'cancha_padel')).toHaveLength(1);
+  expect(listed.every((type) => typeof type === 'string')).toBe(true);
+
+  for (const path of ['/spaces', `/spaces/${space.id}`, `/spaces/${space.id}/slots?date=${tomorrow}`]) {
+    expect((await anon.get(path)).status()).toBe(401);
+    expect((await customer.get(path)).status()).toBe(403);
+  }
+  await anon.dispose();
+  await customer.dispose();
+});
+
+test('staff get the space and slot fields the panel reads', async () => {
+  const list = await admin.get('/spaces');
   expect(list.status()).toBe(200);
   const spaces: { id: number }[] = await list.json();
   expect(spaces.map((s) => s.id)).toContain(space.id);
 
-  const detail = await anon.get(`/spaces/${space.id}`);
+  const detail = await admin.get(`/spaces/${space.id}`);
   expect(detail.status()).toBe(200);
   expect(await detail.json()).toMatchObject({
     id: space.id,
@@ -40,7 +57,7 @@ test('public endpoints return the space and slot fields the frontend reads', asy
     price_per_slot: space.price,
   });
 
-  const slots = await anon.get(`/spaces/${space.id}/slots?date=${tomorrow}`);
+  const slots = await admin.get(`/spaces/${space.id}/slots?date=${tomorrow}`);
   expect(slots.status()).toBe(200);
   // A new space also gets the default timed slots, besides the one createSpace adds.
   const body: Record<string, unknown>[] = await slots.json();
@@ -53,8 +70,7 @@ test('public endpoints return the space and slot fields the frontend reads', asy
   expect(timed?.start_time).toMatch(/(^|T)\d{2}:\d{2}/);
   expect(timed?.end_time).toMatch(/(^|T)\d{2}:\d{2}/);
 
-  expect((await anon.get('/spaces/999999999')).status()).toBe(404);
-  await anon.dispose();
+  expect((await admin.get('/spaces/999999999')).status()).toBe(404);
 });
 
 test('protected routes reject a missing token, an invalid token and the wrong role', async () => {
@@ -172,7 +188,7 @@ test('a booked slot becomes unavailable and a second booking gets 409', async ()
   });
 
   const slots: { start_time?: string; available: boolean }[] =
-    await (await secondApi.get(`/spaces/${space.id}/slots?date=${tomorrow}`)).json();
+    await (await admin.get(`/spaces/${space.id}/slots?date=${tomorrow}`)).json();
   expect(slots.find((s) => s.start_time?.includes(target.start_time))?.available).toBe(false);
 
   const conflict = await secondApi.post('/bookings', { data: booking });

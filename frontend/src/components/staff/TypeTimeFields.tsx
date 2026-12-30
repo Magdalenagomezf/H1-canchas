@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { getSpaces } from '@/api/spaces';
+import { getSpaceTypes } from '@/api/spaces';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
 import { MONO } from '@/components/landing/ui';
-import { timeRange, typesOf } from '@/lib/schedule';
+import { inOrder, timeRange } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 import type { SpaceType } from '@/types';
 import { BTN_LINE, choiceClass, ERROR_TEXT, LABEL } from './styles';
@@ -16,12 +16,12 @@ export function TypeField({ label = 'Qué se reserva', value, onChange }: {
   value: SpaceType | null;
   onChange: (type: SpaceType) => void;
 }) {
-  const { data: spaces, isLoading, isError, refetch } = useQuery({ queryKey: ['spaces'], queryFn: getSpaces });
-  const types = typesOf(spaces);
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['space-types'], queryFn: getSpaceTypes });
+  const types = inOrder(data);
   return (
     <div role="group" aria-label={label}>
       <span className={LABEL}>{label}</span>
-      {isError && !spaces ? (
+      {isError && !data ? (
         <Failed text="No pudimos cargar los espacios." retry={() => void refetch()} />
       ) : isLoading ? (
         <p className={HINT}>Cargando...</p>

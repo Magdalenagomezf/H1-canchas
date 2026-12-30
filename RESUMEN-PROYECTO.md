@@ -134,9 +134,10 @@ Inyección de dependencias manual en `cmd/main.go`. Las interfaces las define el
 ### Spaces
 | Método | Ruta | Quién | Descripción |
 |---|---|---|---|
-| GET | `/spaces` | Público | Lista espacios activos |
-| GET | `/spaces/:id` | Público | Detalle de un espacio |
-| GET | `/spaces/:id/slots` | Público | Slots activos del espacio (sin disponibilidad por fecha) |
+| GET | `/space-types` | Público | Tipos con al menos un espacio activo, sin decir cuántos ni cuáles |
+| GET | `/spaces` | Admin / Receptionist | Lista espacios activos |
+| GET | `/spaces/:id` | Admin / Receptionist | Detalle de un espacio |
+| GET | `/spaces/:id/slots` | Admin / Receptionist | Slots activos del espacio (sin disponibilidad por fecha) |
 | POST | `/spaces` | Admin | Crear espacio |
 | PUT | `/spaces/:id` | Admin / Receptionist | Editar nombre, descripción y precio |
 | POST | `/spaces/:id/slots` | Admin | Agregar slot a un espacio |

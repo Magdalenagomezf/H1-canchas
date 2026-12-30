@@ -5,7 +5,7 @@ import { createSpace, deleteSpace, getSpaces, setTypePrice, updateSpace } from '
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
 import { formatPrice } from '@/components/landing/spaceHelpers';
 import { MONO, SUBTITLE } from '@/components/landing/ui';
-import { typesOf } from '@/lib/schedule';
+import { inOrder } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 import type { Space, SpaceType } from '@/types';
 import { BTN_LINE, BTN_PRIMARY, ERROR_TEXT, FIELD, LABEL } from './styles';
@@ -35,7 +35,7 @@ export function SpacesPanel() {
         <p role="alert" className={ERROR_TEXT}>No pudimos cargar los espacios. Recargá la página.</p>
       ) : (
         <div className="flex flex-col gap-14">
-          {typesOf(spaces).map((type) => (
+          {inOrder(spaces?.map((s) => s.type)).map((type) => (
             <TypeSection key={type} type={type} spaces={spaces!.filter((s) => s.type === type)} />
           ))}
         </div>
@@ -61,7 +61,10 @@ function TypeSection({ type, spaces }: { type: SpaceType; spaces: Space[] }) {
   });
   const deleteMutation = useMutation({
     mutationFn: (id: number) => deleteSpace(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['spaces'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['spaces'] });
+      queryClient.invalidateQueries({ queryKey: ['space-types'] });
+    },
   });
 
   return (
@@ -143,6 +146,7 @@ function NewSpaceForm({ spaces, onClose }: { spaces: Space[]; onClose: () => voi
     mutationFn: () => createSpace({ name, type, description, ...(isFirst ? { price_per_slot: Number(price) } : {}) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['spaces'] });
+      queryClient.invalidateQueries({ queryKey: ['space-types'] });
       queryClient.invalidateQueries({ queryKey: ['availability'] });
       onClose();
     },

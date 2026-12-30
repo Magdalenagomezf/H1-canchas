@@ -104,14 +104,14 @@ func main() {
 
 	bookingRepo := repository.NewBookingRepository(db)
 	holdTTL := time.Duration(cfg.BookingHoldTTLMinutes) * time.Minute
-	bookingService := service.NewBookingService(bookingRepo, spaceRepo, userRepo, holdTTL, cfg.DepositPercentage)
+	bookingService := service.NewBookingService(bookingRepo, userRepo, holdTTL, cfg.DepositPercentage)
 	bookingCtrl := controllers.NewBookingController(bookingService)
 
 	sweepInterval := time.Duration(cfg.BookingExpirySweepIntervalMinutes) * time.Minute
 	go runBookingExpirySweep(bookingRepo, sweepInterval)
 
 	bookingBatchRepo := repository.NewBookingBatchRepository(db)
-	bookingBatchService := service.NewBookingBatchService(bookingBatchRepo, bookingRepo, spaceRepo, bookingService)
+	bookingBatchService := service.NewBookingBatchService(bookingBatchRepo, bookingRepo, bookingService)
 	bookingBatchCtrl := controllers.NewBookingBatchController(bookingBatchService)
 
 	paymentRepo := repository.NewPaymentRepository(db)

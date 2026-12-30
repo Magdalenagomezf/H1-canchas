@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sync"
 	"testing"
 
 	"H1-canchas/internal/domain"
@@ -188,8 +189,9 @@ func TestSpaceRepo_TypePrice_IsOneForTheWholeType(t *testing.T) {
 		}
 		return id
 	}
-	a, b := create(domain.SpaceTypePadel, 1500), create(domain.SpaceTypePadel, 1200)
-	gone, other := create(domain.SpaceTypePadel, 100), create(domain.SpaceTypeQuincho, 9000)
+	// Inserted straight into the table: Create would never let the prices differ.
+	a, b := seedTypedSpace(t, domain.SpaceTypePadel, 1500), seedTypedSpace(t, domain.SpaceTypePadel, 1200)
+	gone, other := seedTypedSpace(t, domain.SpaceTypePadel, 100), create(domain.SpaceTypeQuincho, 9000)
 	if err := repo.Deactivate(ctx, gone); err != nil {
 		t.Fatal(err)
 	}
@@ -213,5 +215,63 @@ func TestSpaceRepo_TypePrice_IsOneForTheWholeType(t *testing.T) {
 	}
 	if s, _ := repo.GetByID(ctx, a); s.Name != "Y" || s.PricePerSlot != 2000.5 {
 		t.Errorf("after editing: %+v", s)
+	}
+}
+
+func TestSpaceRepo_Create_TakesThePriceOfItsType(t *testing.T) {
+	truncateAll(t)
+	ctx := context.Background()
+	repo := repository.NewSpaceRepository(testDB)
+
+	for i, sent := range []float64{1500, 999} {
+		id, err := repo.Create(ctx, &domain.Space{Name: "X", Type: domain.SpaceTypePadel, PricePerSlot: sent})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s, _ := repo.GetByID(ctx, id); s.PricePerSlot != 1500 {
+			t.Errorf("space %d: price %v, want 1500", i+1, s.PricePerSlot)
+		}
+		if i == 1 {
+			// An inactive space does not set the price of its type.
+			exec(t, `UPDATE spaces SET is_active = false`)
+		}
+	}
+	id, err := repo.Create(ctx, &domain.Space{Name: "X", Type: domain.SpaceTypePadel, PricePerSlot: 2000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := repo.GetByID(ctx, id); s.PricePerSlot != 2000 {
+		t.Errorf("only inactive ones left: price %v, want 2000", s.PricePerSlot)
+	}
+}
+
+// Spaces created while the price of their type changes: whoever goes first,
+// all of them end up with the same price.
+func TestSpaceRepo_CreateWhileThePriceChanges(t *testing.T) {
+	ctx := context.Background()
+	repo := repository.NewSpaceRepository(testDB)
+	for round := range 8 {
+		truncateAll(t)
+		seedTypedSpace(t, domain.SpaceTypePadel, 1500)
+
+		var wg sync.WaitGroup
+		for range 4 {
+			wg.Go(func() {
+				// 1500 is what the service read before the change.
+				if _, err := repo.Create(ctx, &domain.Space{Name: "X", Type: domain.SpaceTypePadel, PricePerSlot: 1500}); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Go(func() {
+			if found, err := repo.SetTypePrice(ctx, domain.SpaceTypePadel, 2000); err != nil || !found {
+				t.Errorf("found %v, err %v", found, err)
+			}
+		})
+		wg.Wait()
+
+		if n := count(t, `SELECT count(*) FROM spaces WHERE price_per_slot <> 2000`); n != 0 {
+			t.Fatalf("round %d: %d spaces kept the old price", round, n)
+		}
 	}
 }

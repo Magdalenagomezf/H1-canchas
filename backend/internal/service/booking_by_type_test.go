@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"H1-canchas/internal/domain"
-	"H1-canchas/pkg/database"
 )
 
 // By-type methods of the mocks. By default the type costs 1000, offers every
@@ -39,7 +38,7 @@ func (m *mockBookingBatchRepo) CreateByType(ctx context.Context, b *domain.Booki
 var padelAt18 = domain.TypeSlot{SpaceType: domain.SpaceTypePadel, StartTime: "18:00", EndTime: "19:00"}
 
 func newByTypeService(repo *mockBookingRepo, users *mockBookingUserLookup) *BookingService {
-	return NewBookingService(repo, &mockSpaceRepoForBooking{}, users, testHoldTTL, testDepositPct)
+	return NewBookingService(repo, users, testHoldTTL, testDepositPct)
 }
 
 func TestBookingService_CreateByType_HoldsAFreeSpace(t *testing.T) {
@@ -61,6 +60,9 @@ func TestBookingService_CreateByType_HoldsAFreeSpace(t *testing.T) {
 	if b.ID != 7 || b.SpaceID != 4 || b.Status != domain.BookingStatusPending || *b.CustomerUserID != 10 || b.CreatedBy != 10 {
 		t.Errorf("booking = %+v", b)
 	}
+	if b.DepositStatus != domain.PaymentStatusUnpaid || b.BalanceStatus != domain.PaymentStatusUnpaid {
+		t.Errorf("statuses = %q / %q, want both unpaid", b.DepositStatus, b.BalanceStatus)
+	}
 	if b.TotalPrice != 1000 || b.DepositAmount != 150 || b.BalanceAmount != 850 {
 		t.Errorf("amounts = %v / %v / %v, want 1000 / 150 / 850", b.TotalPrice, b.DepositAmount, b.BalanceAmount)
 	}
@@ -73,6 +75,9 @@ func TestBookingService_CreateByType_Rejections(t *testing.T) {
 	noFree := &mockBookingRepo{createInFreeSpaceFn: func(context.Context, *domain.Booking, domain.TypeSlot) (bool, error) { return false, nil }}
 	notOffered := &mockBookingRepo{getTypePriceFn: func(context.Context, string, *string, *string) (*float64, error) { return nil, nil }}
 	noPhone := &mockBookingUserLookup{findByIDFn: func(_ context.Context, id int64) (*domain.User, error) { return &domain.User{ID: id}, nil }}
+	dbErr := errors.New("db down")
+	noUser := &mockBookingUserLookup{findByIDFn: func(context.Context, int64) (*domain.User, error) { return nil, nil }}
+	usersDown := &mockBookingUserLookup{findByIDFn: func(context.Context, int64) (*domain.User, error) { return nil, dbErr }}
 
 	tests := []struct {
 		name  string
@@ -84,6 +89,8 @@ func TestBookingService_CreateByType_Rejections(t *testing.T) {
 	}{
 		{"past date", &mockBookingRepo{}, &mockBookingUserLookup{}, padelAt18, yesterday(), ErrInvalidBookingDate},
 		{"customer without phone", &mockBookingRepo{}, noPhone, padelAt18, tomorrow(), ErrProfilePhoneMissing},
+		{"customer no longer exists", &mockBookingRepo{}, noUser, padelAt18, tomorrow(), ErrSessionUserNotFound},
+		{"users table down", &mockBookingRepo{}, usersDown, padelAt18, tomorrow(), dbErr},
 		{"unknown type", &mockBookingRepo{}, &mockBookingUserLookup{}, domain.TypeSlot{SpaceType: "tenis", StartTime: "18:00", EndTime: "19:00"}, tomorrow(), ErrInvalidSpaceType},
 		{"no time", &mockBookingRepo{}, &mockBookingUserLookup{}, domain.TypeSlot{SpaceType: domain.SpaceTypePadel}, tomorrow(), ErrInvalidSlotTime},
 		{"time not offered", notOffered, &mockBookingUserLookup{}, padelAt18, tomorrow(), ErrTypeSlotNotOffered},
@@ -121,20 +128,45 @@ func TestBookingService_CreateManualByType(t *testing.T) {
 	}
 }
 
-// Two people booking the same space at once: the loser gets "not available",
-// not a server error.
-func TestBookingService_Create_MapsDuplicateToNotAvailable(t *testing.T) {
-	repo := &mockBookingRepo{createFn: func(context.Context, database.Tx, *domain.Booking) (int64, error) {
-		return 0, domain.ErrDuplicateBooking
-	}}
-	spaces := &mockSpaceRepoForBooking{getByIDFn: func(context.Context, int64) (*domain.Space, error) { return activeSpaceWithPrice(1000), nil }}
-	svc := NewBookingService(repo, spaces, &mockBookingUserLookup{}, testHoldTTL, testDepositPct)
-
-	if _, err := svc.Create(context.Background(), 1, 1, 1, tomorrow()); !errors.Is(err, ErrSlotNotAvailable) {
-		t.Errorf("Create: err = %v", err)
+func TestBookingService_CreateManualByType_Rejections(t *testing.T) {
+	for _, tt := range []struct {
+		name, customer, phone string
+		want                  error
+	}{
+		{"no name", "", "3515123456", ErrNameRequired},
+		{"blank name", "   ", "3515123456", ErrNameRequired},
+		{"no phone", "Ana", "", ErrPhoneRequired},
+		{"blank phone", "Ana", "  ", ErrPhoneRequired},
+		{"letters", "Ana", "abc", ErrInvalidPhone},
+		{"too short", "Ana", "123", ErrInvalidPhone},
+		{"the placeholder of the blocks", "Ana", "-", ErrInvalidPhone},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &mockBookingRepo{createInFreeSpaceFn: func(context.Context, *domain.Booking, domain.TypeSlot) (bool, error) {
+				t.Error("the booking was created")
+				return true, nil
+			}}
+			_, err := newByTypeService(repo, &mockBookingUserLookup{}).CreateManualByType(context.Background(), 5, padelAt18, tomorrow(), tt.customer, tt.phone)
+			if !errors.Is(err, tt.want) {
+				t.Errorf("err = %v, want %v", err, tt.want)
+			}
+		})
 	}
-	if _, err := svc.CreateManual(context.Background(), 1, 1, 1, tomorrow(), "Ana", "3515123456"); !errors.Is(err, ErrSlotNotAvailable) {
-		t.Errorf("CreateManual: err = %v", err)
+}
+
+// A database error keeps its cause and is not told as "not available".
+func TestBookingService_ByType_RepositoryErrors(t *testing.T) {
+	dbErr := errors.New("db down")
+	noPrice := &mockBookingRepo{getTypePriceFn: func(context.Context, string, *string, *string) (*float64, error) { return nil, dbErr }}
+	noInsert := &mockBookingRepo{createInFreeSpaceFn: func(context.Context, *domain.Booking, domain.TypeSlot) (bool, error) { return false, dbErr }}
+	for name, repo := range map[string]*mockBookingRepo{"price": noPrice, "insert": noInsert} {
+		svc := newByTypeService(repo, &mockBookingUserLookup{})
+		if _, err := svc.CreateByType(context.Background(), 10, padelAt18, tomorrow()); !errors.Is(err, dbErr) || errors.Is(err, ErrSlotNotAvailable) {
+			t.Errorf("%s, customer: err = %v", name, err)
+		}
+		if _, err := svc.CreateManualByType(context.Background(), 5, padelAt18, tomorrow(), "Ana", "3515123456"); !errors.Is(err, dbErr) {
+			t.Errorf("%s, staff: err = %v", name, err)
+		}
 	}
 }
 
@@ -152,7 +184,7 @@ func TestBookingService_GetTypeAvailability(t *testing.T) {
 }
 
 func newByTypeBatchService(batches *mockBookingBatchRepo, bookings *mockBookingRepo) *BookingBatchService {
-	return NewBookingBatchService(batches, &mockBookingRepoForBatch{}, &mockSlotLister{}, newByTypeService(bookings, &mockBookingUserLookup{}))
+	return NewBookingBatchService(batches, &mockBookingRepoForBatch{}, newByTypeService(bookings, &mockBookingUserLookup{}))
 }
 
 func TestBookingBatchService_CreateRecurringByType(t *testing.T) {
@@ -174,6 +206,36 @@ func TestBookingBatchService_CreateRecurringByType(t *testing.T) {
 	}
 	if b := batches.byTypeBookings; b.CustomerPhone != "+5493515123456" || b.TotalPrice != 1000 || b.DepositAmount != 150 || b.BalanceAmount != 850 {
 		t.Errorf("bookings = %+v", b)
+	}
+}
+
+func TestBookingBatchService_CreateRecurringByType_InvalidInputCreatesNothing(t *testing.T) {
+	const name, phone = "Prof. Ana", "3515123456"
+	for _, tt := range []struct {
+		test, name, phone string
+		weekday           int
+		start, end        time.Time
+		want              error
+	}{
+		{"no name", "", phone, 1, daysFromNow(1), daysFromNow(30), ErrNameRequired},
+		{"invalid phone", name, "abc", 1, daysFromNow(1), daysFromNow(30), ErrInvalidPhone},
+		{"weekday over 6", name, phone, 7, daysFromNow(1), daysFromNow(30), ErrInvalidWeekday},
+		{"negative weekday", name, phone, -1, daysFromNow(1), daysFromNow(30), ErrInvalidWeekday},
+		{"end before start", name, phone, 1, daysFromNow(10), daysFromNow(1), ErrInvalidDateRange},
+		{"start in the past", name, phone, 1, daysFromNow(-5), daysFromNow(30), ErrInvalidBookingDate},
+		{"range too long", name, phone, 1, daysFromNow(1), daysFromNow(400), ErrDateRangeTooLong},
+	} {
+		t.Run(tt.test, func(t *testing.T) {
+			batches := &mockBookingBatchRepo{}
+			_, _, _, err := newByTypeBatchService(batches, &mockBookingRepo{}).CreateRecurringByType(
+				context.Background(), 5, padelAt18, tt.weekday, tt.name, tt.phone, tt.start, tt.end, "")
+			if !errors.Is(err, tt.want) {
+				t.Errorf("err = %v, want %v", err, tt.want)
+			}
+			if batches.byTypeBatch != nil {
+				t.Error("the batch was created")
+			}
+		})
 	}
 }
 

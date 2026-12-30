@@ -36,6 +36,8 @@ func TestSpaceService_Create_TakesThePriceOfItsType(t *testing.T) {
 		{"first of its type needs one", nil, nil, 0, ErrInvalidSpacePrice},
 		{"the next ones take it", pesos(1500.0), nil, 1500, nil},
 		{"the same price is fine", pesos(1500.0), pesos(1500.0), 1500, nil},
+		{"the same price in cents is fine", pesos(1500.0), pesos(1500.004), 1500, nil},
+		{"a cent more is rejected", pesos(1500.0), pesos(1500.01), 0, ErrTypePriceDiffers},
 		{"another price is rejected", pesos(1500.0), pesos(2000.0), 0, ErrTypePriceDiffers},
 	}
 	for _, tc := range cases {
@@ -105,5 +107,21 @@ func TestSpaceService_SetTypePrice(t *testing.T) {
 				t.Errorf("got %v, want %v", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+// If the spaces of a type ever differ, editing one and sending back its own
+// price must work: only the lowest one is the price of the type.
+func TestSpaceService_Update_AcceptsItsOwnPrice(t *testing.T) {
+	space := activeSpace()
+	space.PricePerSlot = 1800
+	svc := NewSpaceService(&mockSpaceRepo{
+		getByIDFn:      func(context.Context, int64) (*domain.Space, error) { return space, nil },
+		getTypePriceFn: func(context.Context, string) (*float64, error) { return pesos(1500), nil },
+	})
+	for price, want := range map[float64]error{1800: nil, 1500: nil, 1700: ErrTypePriceDiffers, 0: ErrInvalidSpacePrice} {
+		if err := svc.Update(context.Background(), 1, "Cancha", nil, &price); !errors.Is(err, want) {
+			t.Errorf("price %v: got %v, want %v", price, err, want)
+		}
 	}
 }

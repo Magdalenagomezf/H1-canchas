@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"H1-canchas/internal/domain"
 	"H1-canchas/internal/service"
@@ -248,13 +247,9 @@ func TestAuthController_UpdateMe_InvalidJSON(t *testing.T) {
 // --- POST /bookings: phone required ---
 
 func TestBookingController_Create_ProfilePhoneMissing(t *testing.T) {
-	svc := &mockBookingService{
-		createFn: func(_ context.Context, _ int64, _, _ int64, _ time.Time) (*domain.Booking, error) {
-			return nil, service.ErrProfilePhoneMissing
-		},
-	}
+	svc := &mockBookingService{byType: byTypeCall{err: service.ErrProfilePhoneMissing}}
 	r := newBookingRouter(svc, 5, domain.RoleCustomer)
-	w := doJSON(r, http.MethodPost, "/bookings", map[string]any{"space_id": 1, "slot_id": 1, "booking_date": "2030-01-01"})
+	w := doJSON(r, http.MethodPost, "/bookings", map[string]any{"space_type": "cancha_padel", "start_time": "18:00", "end_time": "19:00", "booking_date": "2030-01-01"})
 
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("got %d, want 422", w.Code)

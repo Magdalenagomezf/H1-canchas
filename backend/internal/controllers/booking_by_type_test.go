@@ -38,12 +38,18 @@ func (m *mockBookingService) GetTypeAvailability(_ context.Context, _ string, _ 
 		{Label: "18:00 - 19:00", StartTime: "18:00:00", EndTime: "19:00:00", Available: true},
 	}}, nil
 }
-func (m *mockBookingBatchService) CreateRecurringByType(_ context.Context, _ int64, slot domain.TypeSlot, _ int, _, _ string, start, end time.Time, _ string) (*domain.BookingBatch, []time.Time, []time.Time, error) {
+func (m *mockBookingBatchService) CreateRecurringByType(_ context.Context, createdBy int64, slot domain.TypeSlot, weekday int, _, _ string, start, end time.Time, _ string) (*domain.BookingBatch, []time.Time, []time.Time, error) {
 	m.byType.slot = slot
+	if m.recurringFn != nil {
+		return m.recurringFn(createdBy, weekday, start, end)
+	}
 	return &domain.BookingBatch{ID: 9, SpaceType: &slot.SpaceType, StartDate: start, EndDate: end}, nil, nil, m.byType.err
 }
-func (m *mockBookingBatchService) CreateMaintenanceByType(_ context.Context, _ int64, slot domain.TypeSlot, all bool, start, end time.Time, _ string) (*domain.BookingBatch, []time.Time, []time.Time, error) {
+func (m *mockBookingBatchService) CreateMaintenanceByType(_ context.Context, _ int64, slot domain.TypeSlot, all bool, start, end time.Time, reason string) (*domain.BookingBatch, []time.Time, []time.Time, error) {
 	m.byType.slot, m.byType.all = slot, all
+	if m.maintenanceFn != nil {
+		return m.maintenanceFn(start, end, reason)
+	}
 	return &domain.BookingBatch{ID: 9, SpaceType: &slot.SpaceType, AllSpaces: all, StartDate: start, EndDate: end}, nil, nil, m.byType.err
 }
 
@@ -58,8 +64,9 @@ func with(base map[string]any, extra map[string]any) map[string]any {
 	return out
 }
 
-// Every route that books says what it books in exactly one way.
-func TestBookingRoutes_ByTypeOrBySpace(t *testing.T) {
+// Every route that books takes a type of space, and rejects a chosen space
+// instead of ignoring it.
+func TestBookingRoutes_OnlyByType(t *testing.T) {
 	dates := map[string]any{"start_date": "2026-06-07", "end_date": "2026-06-21"}
 	customer := map[string]any{"customer_name": "Ana", "customer_phone": "3515123456"}
 	routes := []struct {
@@ -95,11 +102,17 @@ func TestBookingRoutes_ByTypeOrBySpace(t *testing.T) {
 
 			for name, extra := range map[string]map[string]any{
 				"nothing":        {},
-				"both":           with(byType, map[string]any{"space_id": 3, "slot_id": 7}),
-				"times, no type": {"space_id": 3, "slot_id": 7, "start_time": "18:00", "end_time": "19:00"},
+				"only a space":   {"space_id": 3, "slot_id": 7},
+				"type and space": with(byType, map[string]any{"space_id": 3}),
+				"type and slot":  with(byType, map[string]any{"slot_id": 7}),
+				"times, no type": {"start_time": "18:00", "end_time": "19:00"},
 			} {
+				bookings.byType.slot, batches.byType.slot = domain.TypeSlot{}, domain.TypeSlot{}
 				if w := doJSON(r, http.MethodPost, rt.path, with(rt.base, extra)); w.Code != http.StatusBadRequest {
 					t.Errorf("%s: got %d, want 400: %s", name, w.Code, w.Body.String())
+				}
+				if none := (domain.TypeSlot{}); bookings.byType.slot != none || batches.byType.slot != none {
+					t.Errorf("%s: the service was called", name)
 				}
 			}
 
@@ -134,7 +147,6 @@ func TestBookingBatchController_CreateBlock_Scope(t *testing.T) {
 
 	for name, extra := range map[string]map[string]any{
 		"missing": {}, "unknown": {"scope": "some"},
-		"with a space": {"space_type": "", "space_id": 3, "scope": "all"},
 	} {
 		if w := doJSON(newBatchRouter(&mockBookingBatchService{}, 42), http.MethodPost, "/bookings/block", with(base, extra)); w.Code != http.StatusBadRequest {
 			t.Errorf("%s scope: got %d, want 400", name, w.Code)

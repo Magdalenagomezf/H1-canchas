@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"H1-canchas/internal/domain"
 )
@@ -54,16 +53,13 @@ func assertInternalError(t *testing.T, w *httptest.ResponseRecorder, logs *bytes
 func TestBookingController_CreateManual_LogsTheCauseOfA500(t *testing.T) {
 	logs := captureLog(t)
 	svc := &mockBookingService{
-		createManualFn: func(_ context.Context, _ int64, _, _ int64, _ time.Time, _, _ string) (*domain.Booking, error) {
-			return &domain.Booking{ID: 107}, nil
-		},
 		getByIDFn: func(_ context.Context, _, _ int64, _ string) (*domain.BookingDetail, error) {
 			return nil, errors.New("conn reset by peer")
 		},
 	}
 	r := newBookingRouter(svc, 1, domain.RoleReceptionist)
 	body, _ := json.Marshal(map[string]any{
-		"space_id": 1, "slot_id": 1, "booking_date": "2027-01-15",
+		"space_type": "cancha_padel", "start_time": "18:00", "end_time": "19:00", "booking_date": "2027-01-15",
 		"customer_name": "Matias", "customer_phone": "3511234567",
 	})
 	w := httptest.NewRecorder()

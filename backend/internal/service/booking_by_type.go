@@ -29,7 +29,8 @@ func (s *BookingService) GetTypeAvailability(ctx context.Context, spaceType stri
 	return &domain.TypeAvailability{PricePerSlot: price, Slots: slots}, nil
 }
 
-// CreateByType is Create without choosing the space.
+// CreateByType books for a registered customer, holding the space until the
+// deposit is paid.
 func (s *BookingService) CreateByType(ctx context.Context, customerUserID int64, slot domain.TypeSlot, date time.Time) (*domain.Booking, error) {
 	if date.Before(argToday()) {
 		return nil, ErrInvalidBookingDate
@@ -48,7 +49,8 @@ func (s *BookingService) CreateByType(ctx context.Context, customerUserID int64,
 	})
 }
 
-// CreateManualByType is CreateManual without choosing the space.
+// CreateManualByType books for a customer without an account, whose name and
+// phone the staff type. It is confirmed right away, without a hold.
 func (s *BookingService) CreateManualByType(ctx context.Context, createdBy int64, slot domain.TypeSlot, date time.Time, customerName, customerPhone string) (*domain.Booking, error) {
 	customerName, customerPhone, err := cleanManualCustomer(customerName, customerPhone)
 	if err != nil {
@@ -105,8 +107,9 @@ func (s *BookingService) typePrice(ctx context.Context, spaceType string, startT
 	return *price, nil
 }
 
-// CreateRecurringByType is CreateRecurringTeacherBatch without choosing the
-// space: each date gets a free one, not always the same.
+// CreateRecurringByType books the same weekday and time between two dates, for
+// a teacher. Dates with no space left are skipped and reported. Each date gets
+// a free space, not always the same.
 func (s *BookingBatchService) CreateRecurringByType(
 	ctx context.Context, createdBy int64, slot domain.TypeSlot, weekday int,
 	customerName, customerPhone string, startDate, endDate time.Time, note string,

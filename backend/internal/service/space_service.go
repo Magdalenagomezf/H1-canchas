@@ -243,7 +243,7 @@ func (s *SpaceService) Update(ctx context.Context, id int64, name string, descri
 	if space == nil || !space.IsActive {
 		return ErrNotFound
 	}
-	if _, err := s.priceForSpace(ctx, space.Type, pricePerSlot); err != nil {
+	if err := s.checkPriceUnchanged(ctx, space, pricePerSlot); err != nil {
 		return err
 	}
 

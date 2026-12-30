@@ -15,14 +15,6 @@ import (
 )
 
 type bookingBatchServiceI interface {
-	CreateRecurringTeacherBatch(
-		ctx context.Context, createdBy int64, spaceID, slotID int64, weekday int,
-		customerName, customerPhone string, startDate, endDate time.Time, note string,
-	) (*domain.BookingBatch, []time.Time, []time.Time, error)
-	CreateMaintenanceBatch(
-		ctx context.Context, createdBy int64, spaceID int64, slotID *int64,
-		startDate, endDate time.Time, reason string,
-	) (*domain.BookingBatch, []time.Time, []time.Time, error)
 	CreateRecurringByType(
 		ctx context.Context, createdBy int64, slot domain.TypeSlot, weekday int,
 		customerName, customerPhone string, startDate, endDate time.Time, note string,
@@ -63,33 +55,15 @@ func (h *BookingBatchController) CreateRecurring(c *gin.Context) {
 		return
 	}
 
-	if !checkTarget(c, req.SpaceID, &req.SlotID, true, req.TypeSlotFields) {
-		return
-	}
-
-	if req.ByType() {
-		batch, created, skipped, err := h.batchService.CreateRecurringByType(
-			c.Request.Context(), createdBy, req.TypeSlot(), *req.Weekday,
-			req.CustomerName, req.CustomerPhone, startDate, endDate, req.Note,
-		)
-		if err != nil {
-			h.handleBatchError(c, err)
-			return
-		}
-		c.JSON(http.StatusCreated, toCreateBatchResponse(*batch, 0, nil, created, skipped))
-		return
-	}
-
-	batch, created, skipped, err := h.batchService.CreateRecurringTeacherBatch(
-		c.Request.Context(), createdBy, req.SpaceID, req.SlotID, *req.Weekday,
+	batch, created, skipped, err := h.batchService.CreateRecurringByType(
+		c.Request.Context(), createdBy, req.TypeSlot(), *req.Weekday,
 		req.CustomerName, req.CustomerPhone, startDate, endDate, req.Note,
 	)
 	if err != nil {
 		h.handleBatchError(c, err)
 		return
 	}
-
-	c.JSON(http.StatusCreated, toCreateBatchResponse(*batch, req.SpaceID, &req.SlotID, created, skipped))
+	c.JSON(http.StatusCreated, toCreateBatchResponse(*batch, created, skipped))
 }
 
 // CreateBlock godoc — POST /bookings/block
@@ -112,36 +86,15 @@ func (h *BookingBatchController) CreateBlock(c *gin.Context) {
 		return
 	}
 
-	if !checkTarget(c, req.SpaceID, req.SlotID, false, req.TypeSlotFields) {
-		return
-	}
-	if req.ByType() == (req.Scope == "") {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payload inválido: scope (one o all) va con space_type"})
-		return
-	}
-
-	if req.ByType() {
-		batch, created, skipped, err := h.batchService.CreateMaintenanceByType(
-			c.Request.Context(), createdBy, req.TypeSlot(), req.Scope == dto.BlockScopeAll,
-			startDate, endDate, req.Reason,
-		)
-		if err != nil {
-			h.handleBatchError(c, err)
-			return
-		}
-		c.JSON(http.StatusCreated, toCreateBatchResponse(*batch, 0, nil, created, skipped))
-		return
-	}
-
-	batch, created, skipped, err := h.batchService.CreateMaintenanceBatch(
-		c.Request.Context(), createdBy, req.SpaceID, req.SlotID, startDate, endDate, req.Reason,
+	batch, created, skipped, err := h.batchService.CreateMaintenanceByType(
+		c.Request.Context(), createdBy, req.TypeSlot(), req.Scope == dto.BlockScopeAll,
+		startDate, endDate, req.Reason,
 	)
 	if err != nil {
 		h.handleBatchError(c, err)
 		return
 	}
-
-	c.JSON(http.StatusCreated, toCreateBatchResponse(*batch, req.SpaceID, req.SlotID, created, skipped))
+	c.JSON(http.StatusCreated, toCreateBatchResponse(*batch, created, skipped))
 }
 
 // GetAll godoc — GET /bookings/batches?type=recurring_teacher|maintenance
@@ -195,7 +148,7 @@ func parseDateRange(c *gin.Context, startStr, endStr string) (time.Time, time.Ti
 	return startDate, endDate, true
 }
 
-func toCreateBatchResponse(batch domain.BookingBatch, spaceID int64, slotID *int64, created, skipped []time.Time) dto.CreateBatchResponse {
+func toCreateBatchResponse(batch domain.BookingBatch, created, skipped []time.Time) dto.CreateBatchResponse {
 	createdStrs := make([]string, len(created))
 	for i, d := range created {
 		createdStrs[i] = d.Format("2006-01-02")
@@ -214,17 +167,11 @@ func toCreateBatchResponse(batch domain.BookingBatch, spaceID int64, slotID *int
 		Reason:    batch.Reason,
 		Status:    batch.Status,
 		CreatedAt: batch.CreatedAt,
-		Space:     dto.SpaceInfo{ID: spaceID},
-		ByType:    batch.SpaceType != nil,
+		Space:     dto.SpaceInfo{Type: *batch.SpaceType},
+		ByType:    true,
 		StartTime: batch.StartTime,
 		EndTime:   batch.EndTime,
 		AllSpaces: batch.AllSpaces,
-	}
-	if batch.SpaceType != nil {
-		resp.Space.Type = *batch.SpaceType
-	}
-	if slotID != nil {
-		resp.Slot = &dto.SlotInfo{ID: *slotID}
 	}
 
 	return dto.CreateBatchResponse{
@@ -244,7 +191,6 @@ func (h *BookingBatchController) handleBatchError(c *gin.Context, err error) {
 		errors.Is(err, service.ErrInvalidDateRange),
 		errors.Is(err, service.ErrDateRangeTooLong),
 		errors.Is(err, service.ErrInvalidBookingDate),
-		errors.Is(err, service.ErrSlotDoesNotBelong),
 		errors.Is(err, service.ErrInvalidSpaceType),
 		errors.Is(err, service.ErrInvalidSlotTime),
 		errors.Is(err, service.ErrTypeSlotNotOffered):

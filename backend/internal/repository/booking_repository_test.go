@@ -2,6 +2,7 @@ package repository_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,8 +18,6 @@ type bookingTestRepo interface {
 	Create(ctx context.Context, tx database.Tx, b *domain.Booking) (int64, error)
 	GetByID(ctx context.Context, id int64) (*domain.Booking, error)
 	UpdateStatus(ctx context.Context, id int64, status string) (bool, error)
-	ExistsActiveBooking(ctx context.Context, spaceID, slotID int64, date time.Time) (bool, error)
-	SlotBelongsToSpace(ctx context.Context, spaceID, slotID int64) (bool, error)
 	GetAllWithDetails(ctx context.Context, userID *int64, date *time.Time) ([]domain.BookingDetail, error)
 	GetByIDWithDetails(ctx context.Context, id int64) (*domain.BookingDetail, error)
 }
@@ -53,83 +52,6 @@ func newPendingBooking(spaceID, slotID, createdBy int64) *domain.Booking {
 		TotalPrice:    1000.0,
 		CustomerName:  &name,
 		CustomerPhone: &phone,
-	}
-}
-
-// --- ExistsActiveBooking ---
-
-func TestBookingRepo_ExistsActiveBooking_FalseWhenEmpty(t *testing.T) {
-	truncateAll(t)
-	repo := repository.NewBookingRepository(testDB)
-
-	spaceID := seedSpace(t)
-	slotID := seedSlot(t, spaceID)
-
-	exists, err := repo.ExistsActiveBooking(context.Background(), spaceID, slotID, tomorrow())
-
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if exists {
-		t.Error("expected false, got true")
-	}
-}
-
-func TestBookingRepo_ExistsActiveBooking_TrueAfterInsert(t *testing.T) {
-	truncateAll(t)
-	repo := repository.NewBookingRepository(testDB)
-
-	userID := seedUser(t)
-	spaceID := seedSpace(t)
-	slotID := seedSlot(t, spaceID)
-
-	createBooking(t, repo, newPendingBooking(spaceID, slotID, userID))
-
-	exists, err := repo.ExistsActiveBooking(context.Background(), spaceID, slotID, tomorrow())
-
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !exists {
-		t.Error("expected true, got false")
-	}
-}
-
-// --- SlotBelongsToSpace ---
-
-func TestBookingRepo_SlotBelongsToSpace_True(t *testing.T) {
-	truncateAll(t)
-	repo := repository.NewBookingRepository(testDB)
-
-	spaceID := seedSpace(t)
-	slotID := seedSlot(t, spaceID)
-
-	ok, err := repo.SlotBelongsToSpace(context.Background(), spaceID, slotID)
-
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !ok {
-		t.Error("expected true, got false")
-	}
-}
-
-func TestBookingRepo_SlotBelongsToSpace_FalseForWrongSpace(t *testing.T) {
-	truncateAll(t)
-	repo := repository.NewBookingRepository(testDB)
-
-	spaceA := seedSpace(t)
-	spaceB := seedSpace(t)
-	slotOfA := seedSlot(t, spaceA)
-
-	// slotOfA belongs to spaceA, not spaceB.
-	ok, err := repo.SlotBelongsToSpace(context.Background(), spaceB, slotOfA)
-
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if ok {
-		t.Error("expected false, got true")
 	}
 }
 
@@ -171,8 +93,8 @@ func TestBookingRepo_Create_UniqueIndexRejectsDouble(t *testing.T) {
 	_, err = repo.Create(context.Background(), tx, newPendingBooking(spaceID, slotID, userID))
 	_ = tx.Rollback()
 
-	if err == nil {
-		t.Error("expected unique constraint error, got nil")
+	if err == nil || !strings.Contains(err.Error(), "unique_active_booking") {
+		t.Errorf("err = %v, want one of unique_active_booking", err)
 	}
 }
 

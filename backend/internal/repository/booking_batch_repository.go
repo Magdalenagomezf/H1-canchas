@@ -24,28 +24,6 @@ func NewBookingBatchRepository(db *sqlx.DB) *bookingBatchRepo {
 	return &bookingBatchRepo{db: db}
 }
 
-// Create inserta la "receta" del batch (turno fijo o bloqueo de mantenimiento).
-// Los bookings individuales se insertan aparte, uno por fecha, y se etiquetan
-// con este ID vía bookingRepo.SetBatchID.
-func (r *bookingBatchRepo) Create(ctx context.Context, b *domain.BookingBatch) (int64, error) {
-	query := `
-		INSERT INTO booking_batches (
-			type, space_id, slot_id, weekday, start_date, end_date, reason, created_by, status
-		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		RETURNING id, created_at`
-
-	var id int64
-	err := r.db.QueryRowContext(
-		ctx, query,
-		b.Type, b.SpaceID, b.SlotID, b.Weekday, b.StartDate, b.EndDate, b.Reason, b.CreatedBy, b.Status,
-	).Scan(&id, &b.CreatedAt)
-	if err != nil {
-		return 0, fmt.Errorf("bookingBatchRepo.Create: %w", err)
-	}
-	return id, nil
-}
-
 // GetByID busca un batch por ID. Si no existe, devuelve nil, nil.
 func (r *bookingBatchRepo) GetByID(ctx context.Context, id int64) (*domain.BookingBatch, error) {
 	query := `
@@ -62,27 +40,6 @@ func (r *bookingBatchRepo) GetByID(ctx context.Context, id int64) (*domain.Booki
 		return nil, fmt.Errorf("bookingBatchRepo.GetByID: %w", err)
 	}
 	return &batch, nil
-}
-
-// GetAll devuelve los batches, opcionalmente filtrados por tipo,
-// más recientes primero.
-func (r *bookingBatchRepo) GetAll(ctx context.Context, batchType *string) ([]domain.BookingBatch, error) {
-	query := `
-		SELECT `+batchColumns+`
-		FROM booking_batches`
-
-	args := []any{}
-	if batchType != nil {
-		query += " WHERE type = $1"
-		args = append(args, *batchType)
-	}
-	query += " ORDER BY created_at DESC"
-
-	var batches []domain.BookingBatch
-	if err := r.db.SelectContext(ctx, &batches, query, args...); err != nil {
-		return nil, fmt.Errorf("bookingBatchRepo.GetAll: %w", err)
-	}
-	return batches, nil
 }
 
 // GetAllDetailed devuelve los batches con nombre de cancha y label de turno

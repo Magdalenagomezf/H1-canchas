@@ -8,6 +8,4 @@ var (
 	ErrDuplicateEmail     = errors.New("duplicate email")
 	ErrDuplicatePhone     = errors.New("duplicate phone")
 	ErrDuplicateGoogleSub = errors.New("duplicate google sub")
-	// The space already has an active booking for that slot and date.
-	ErrDuplicateBooking = errors.New("duplicate active booking")
 )

@@ -8,11 +8,8 @@ import (
 
 // CreateBookingRequest representa lo que manda un customer desde la web.
 // El usuario no manda customer_user_id ni created_by porque eso sale del JWT.
-// Pide un tipo de espacio y un horario (TypeSlotFields), o un espacio puntual
-// con space_id y slot_id.
+// Pide un tipo de espacio y un horario (TypeSlotFields); el sistema asigna el espacio.
 type CreateBookingRequest struct {
-	SpaceID     int64  `json:"space_id"`
-	SlotID      int64  `json:"slot_id"`
 	TypeSlotFields
 	BookingDate string `json:"booking_date" binding:"required"` // formato: "2026-06-15"
 }
@@ -20,8 +17,6 @@ type CreateBookingRequest struct {
 // CreateManualBookingRequest representa una reserva cargada por recepcionista/admin.
 // En este caso el cliente puede no tener cuenta, por eso se piden nombre y teléfono.
 type CreateManualBookingRequest struct {
-	SpaceID       int64  `json:"space_id"`
-	SlotID        int64  `json:"slot_id"`
 	TypeSlotFields
 	BookingDate   string `json:"booking_date" binding:"required"` // formato: "2026-06-15"`
 	CustomerName  string `json:"customer_name" binding:"required"`

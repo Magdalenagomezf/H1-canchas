@@ -1,19 +1,14 @@
 import apiClient from './client';
-import type { Space, SpaceSlot, SpaceType } from '../types';
+import type { Space, SpaceType } from '../types';
 
 export const getSpaces = (): Promise<Space[]> =>
   apiClient.get<Space[]>('/spaces').then((r) => r.data);
-
-export const getSlots = (spaceId: number, date?: string): Promise<SpaceSlot[]> => {
-  const params = date ? { date } : {};
-  return apiClient.get<SpaceSlot[]>(`/spaces/${spaceId}/slots`, { params }).then((r) => r.data);
-};
 
 export interface CreateSpacePayload {
   name: string;
   type: SpaceType;
   description?: string;
-  price_per_slot: number;
+  price_per_slot?: number; // only for the first space of its type: the others cost the same
 }
 
 export const createSpace = (payload: CreateSpacePayload): Promise<Space> =>
@@ -22,11 +17,14 @@ export const createSpace = (payload: CreateSpacePayload): Promise<Space> =>
 export interface UpdateSpacePayload {
   name: string;
   description?: string;
-  price_per_slot: number;
 }
 
 export const updateSpace = (id: number, payload: UpdateSpacePayload): Promise<void> =>
   apiClient.put(`/spaces/${id}`, payload).then(() => undefined);
+
+/** Changes the price of all the spaces of a type, for new bookings only. */
+export const setTypePrice = (type: SpaceType, price: number): Promise<void> =>
+  apiClient.put(`/prices/${type}`, { price_per_slot: price }).then(() => undefined);
 
 export const deleteSpace = (id: number): Promise<void> =>
   apiClient.delete(`/admin/spaces/${id}`).then(() => undefined);

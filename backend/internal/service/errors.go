@@ -50,6 +50,7 @@ var (
 	ErrSpaceNameRequired = errors.New("el nombre del espacio es obligatorio")
 	ErrInvalidSpaceType  = errors.New("tipo de espacio inválido")
 	ErrInvalidSpacePrice = errors.New("el precio del espacio debe ser mayor a cero")
+	ErrTypePriceDiffers = errors.New("todos los espacios de un tipo cuestan lo mismo: cambiá el precio del tipo")
 	ErrInvalidSpaceID    = errors.New("id de espacio inválido")
 	ErrInvalidRole       = errors.New("rol inválido")
 

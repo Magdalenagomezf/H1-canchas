@@ -139,13 +139,13 @@ func (r *spaceRepo) CreateSlot(ctx context.Context, slot *domain.SpaceSlot) (int
 	return id, nil
 }
 
-func (r *spaceRepo) Update(ctx context.Context, id int64, name string, description *string, pricePerSlot float64) error {
+func (r *spaceRepo) Update(ctx context.Context, id int64, name string, description *string) error {
 	query := `
 		UPDATE spaces
-		SET name = $1, description = $2, price_per_slot = $3
-		WHERE id = $4 AND is_active = true`
+		SET name = $1, description = $2
+		WHERE id = $3 AND is_active = true`
 
-	_, err := r.db.ExecContext(ctx, query, name, description, pricePerSlot, id)
+	_, err := r.db.ExecContext(ctx, query, name, description, id)
 	if err != nil {
 		return fmt.Errorf("spaceRepo.Update: %w", err)
 	}
@@ -204,4 +204,30 @@ func (r *spaceRepo) Deactivate(ctx context.Context, id int64) error {
 	}
 
 	return nil
+}
+
+// GetTypePrice returns the price of a type of space, or nil when it has no
+// active space. If the spaces do not cost the same, it is the lowest price:
+// the one shown and charged (see bookingRepo.GetTypePrice).
+func (r *spaceRepo) GetTypePrice(ctx context.Context, spaceType string) (*float64, error) {
+	var price *float64
+	err := r.db.GetContext(ctx, &price, `SELECT MIN(price_per_slot) FROM spaces WHERE type = $1 AND is_active`, spaceType)
+	if err != nil {
+		return nil, fmt.Errorf("spaceRepo.GetTypePrice: %w", err)
+	}
+	return price, nil
+}
+
+// SetTypePrice sets the price of every active space of a type, and returns
+// false when there is none.
+func (r *spaceRepo) SetTypePrice(ctx context.Context, spaceType string, price float64) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `UPDATE spaces SET price_per_slot = $2 WHERE type = $1 AND is_active`, spaceType, price)
+	if err != nil {
+		return false, fmt.Errorf("spaceRepo.SetTypePrice: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("spaceRepo.SetTypePrice: %w", err)
+	}
+	return n > 0, nil
 }

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { getMyBookings, cancelBooking } from '../api/bookings';
 import type { BookingDetail, BookingStatus } from '../types';
-import { SPACE_LABELS } from '../components/spaceMeta';
+import { SPACE_TYPE_LABEL } from '../components/landing/content';
 import { ModalPortal } from '../components/ModalPortal';
 import { slugOfType } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
@@ -53,15 +53,13 @@ function BookingRow({
       className="flex flex-col gap-5 border-t border-paper/10 py-8 last:border-b md:flex-row md:items-start md:justify-between md:gap-10"
     >
       <div className="min-w-0">
-        <p className={cn(MONO, 'text-concrete')}>{SPACE_LABELS[booking.space.type]}</p>
         <h3
           className={cn(
             SUBTITLE,
-            'mt-2 break-words',
             muted ? 'text-paper/70' : 'text-paper',
           )}
         >
-          {booking.space.name}
+          {SPACE_TYPE_LABEL[booking.space.type]}
         </h3>
         <p className={cn(MONO, 'mt-4 text-paper')}>
           <span className="inline-block first-letter:uppercase">{formatDate(booking.booking_date)}</span>
@@ -247,7 +245,7 @@ export default function MyBookingsPage() {
                     ¿Cancelar reserva?
                   </h3>
                   <p className={cn(MONO, 'mt-6 text-concrete')}>
-                    <span className="text-paper">{cancelTarget.space.name}</span>
+                    <span className="text-paper">{SPACE_TYPE_LABEL[cancelTarget.space.type]}</span>
                     {' · '}
                     <span>{formatDate(cancelTarget.booking_date)}</span>
                   </p>

@@ -9,15 +9,6 @@ export interface Space {
   created_at: string;
 }
 
-export interface SpaceSlot {
-  id: number;
-  label: string;
-  description: string | null;
-  start_time?: string | null; // omitted by the API when the slot has no time
-  end_time?: string | null;
-  available?: boolean;
-}
-
 /** A time of a type of space (GET /availability): free if any space of the type is. */
 export interface TypeSlot {
   label: string;
@@ -97,8 +88,11 @@ export interface BookingBatch {
   reason: string;
   status: BatchStatus;
   created_at: string;
-  space: { id: number; name: string; type?: SpaceType | '' };
-  slot?: { id: number; label?: string };
+  space: { id: number; name: string; type: SpaceType };
+  slot?: { id: number; label?: string }; // only the old ones, made for one space
+  start_time?: string; // both missing when it covers the whole day
+  end_time?: string;
+  all_spaces: boolean;
 }
 
 export interface CreateBatchResult {

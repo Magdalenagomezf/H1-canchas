@@ -64,20 +64,30 @@ export interface TestSpace {
   id: number;
   name: string;
   slotLabel: string;
+  /** What its type costs: 10000 in an empty database, the real price in QA. */
+  price: number;
+}
+
+/** All the spaces of a type cost the same: a new one must have the price of the others. */
+async function priceOfPadel(api: APIRequestContext): Promise<number | null> {
+  const spaces = await ok<{ type: string; price_per_slot: number }[]>(await api.get('/spaces'));
+  const prices = spaces.filter((s) => s.type === 'cancha_padel').map((s) => s.price_per_slot);
+  return prices.length > 0 ? Math.min(...prices) : null;
 }
 
 /** Creates an active space with one slot (no fixed time, so it never counts as past). */
 export async function createSpace(admin: APIRequestContext): Promise<TestSpace> {
   const tag = uniqueTag();
   const name = `E2E ${tag}`;
+  const price = (await priceOfPadel(admin)) ?? 10000;
   const space = await ok<{ id: number }>(
     await admin.post('/spaces', {
-      data: { name, type: 'cancha_padel', description: 'Creado por los tests E2E', price_per_slot: 10000 },
+      data: { name, type: 'cancha_padel', description: 'Creado por los tests E2E', price_per_slot: price },
     }),
   );
   const slotLabel = `E2E turno ${tag}`;
   await ok(await admin.post(`/spaces/${space.id}/slots`, { data: { label: slotLabel } }));
-  return { id: space.id, name, slotLabel };
+  return { id: space.id, name, slotLabel, price };
 }
 
 /**

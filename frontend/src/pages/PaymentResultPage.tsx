@@ -6,6 +6,7 @@ import { getBooking } from '../api/bookings';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 import { LandingFooter } from '@/components/landing/LandingFooter';
+import { SPACE_TYPE_LABEL } from '@/components/landing/content';
 import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
@@ -108,7 +109,7 @@ export default function PaymentResultPage() {
                 <dl className={cn(MONO, 'mt-10 flex flex-col')}>
                   <div className={row}>
                     <dt className="text-concrete">Espacio</dt>
-                    <dd className="text-right text-paper">{booking.space.name}</dd>
+                    <dd className="text-right text-paper">{SPACE_TYPE_LABEL[booking.space.type]}</dd>
                   </div>
                   <div className={row}>
                     <dt className="text-concrete">Turno</dt>

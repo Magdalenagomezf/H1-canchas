@@ -256,7 +256,7 @@ Si dos requests llegan al mismo tiempo, el primero inserta y el segundo falla en
 | `/canchas/:tipo` | SchedulePage | ✅ Horarios de un tipo de espacio (`padel`, `quincho`, `futbol`, `padbol`, `beach-voley`): día, hora y seña en el mismo panel, con `GET /availability`. Nadie elige el espacio. "Cambiar horario" cancela la reserva sin pagar. Una dirección vieja con el id de un espacio lleva a `/canchas/padel` |
 | `/mis-reservas` | MyBookingsPage | ✅ Lista de reservas (activas / historial), cancelar con dialog de confirmación. Rediseñada: filas con hairlines y estados en mono |
 | `/pago/resultado/:bookingId` | PaymentResultPage | ✅ Página de retorno desde Mercado Pago con el estado del pago. Rediseñada: título grande según el estado, resumen de la reserva y CTAs |
-| `/panel` | StaffPanelPage | ✅ Panel receptionist/admin — reservas del día con navegación, reserva manual, turnos fijos y bloqueos, gestión de canchas y usuarios (admin). Rediseñada: tabs en mono, tablas sin bordes con scroll horizontal propio en mobile, modales con el estilo nuevo |
+| `/panel` | StaffPanelPage | ✅ Panel receptionist/admin — reservas del día con navegación, reserva manual, turnos fijos y bloqueos, gestión de canchas y usuarios (admin). Todo por tipo de espacio, sin elegir cuál (`components/staff/`); el precio se cambia una vez por tipo. Rediseñada: tabs en mono, tablas sin bordes con scroll horizontal propio en mobile, modales con el estilo nuevo |
 
 ### Rutas protegidas
 - `PrivateRoute` — redirige a `/login` si no hay sesión (usado en `/mis-reservas`)

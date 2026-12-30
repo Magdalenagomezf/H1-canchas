@@ -1,24 +1,30 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  getAllBookings, cancelBooking, createManualBooking,
-  createRecurringBooking, createMaintenanceBlock, getBatches, cancelBatch,
+  getAllBookings, cancelBooking, getBatches, cancelBatch,
   markPaid, voidPayment, type ManualPaymentMethod,
 } from '../api/bookings';
-import { getSpaces, getSlots, createSpace, updateSpace, deleteSpace } from '../api/spaces';
 import { getUsers, createStaffUser, updateUserRole, deleteUser } from '../api/users';
-import type { BookingDetail, BookingStatus, BookingBatch, CloseMethod, PaymentKind, SpaceType } from '../types';
-import { SPACE_LABELS } from '../components/spaceMeta';
+import type { BookingDetail, BookingStatus, BookingBatch, CloseMethod, PaymentKind } from '../types';
+import { SPACE_TYPE_LABEL } from '../components/landing/content';
 import { ModalPortal } from '../components/ModalPortal';
 import { useAuth } from '../hooks/useAuth';
 import { cn } from '@/lib/utils';
-import { buttonVariants } from '@/components/ui/button';
 import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
 import { SectionLabel } from '@/components/landing/SectionLabel';
 import { CONTAINER, EASE, MONO, PAGE_TITLE, SUBTITLE } from '@/components/landing/ui';
+import { DialogPanel } from '@/components/staff/DialogPanel';
+import { MaintenanceBlockDialog } from '@/components/staff/MaintenanceBlockDialog';
+import { ManualBookingDialog } from '@/components/staff/ManualBookingDialog';
+import { RecurringBookingDialog } from '@/components/staff/RecurringBookingDialog';
+import { SpacesPanel } from '@/components/staff/SpacesPanel';
+import {
+  BTN_LINE, BTN_PRIMARY, choiceClass, DIALOG_TITLE, ERROR_TEXT, FIELD, LABEL,
+} from '@/components/staff/styles';
+import { batchTime } from '@/lib/batches';
 import { shiftDate, toArgISO, TZ } from '@/lib/dates';
 import { amountDue, partAmount, payParts, paymentSummary, voidableParts } from '@/lib/collect';
 import { getCashDay, closeDay, recountClose } from '../api/cashClose';
@@ -29,7 +35,6 @@ import {
 
 type Tab = 'bookings' | 'cash' | 'fixed' | 'spaces' | 'users';
 
-const WEEKDAYS_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const WEEKDAYS_LONG = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; dot: string; text: string }> = {
@@ -48,68 +53,10 @@ function formatDate(iso: string) {
 const today = toArgISO(new Date());
 
 // ── Shared style tokens ───────────────────────────────────────────────────────
-const FIELD =
-  'w-full border-0 border-b border-paper/25 bg-transparent py-2.5 text-base text-paper [color-scheme:dark] placeholder:text-paper/40 outline-none transition-colors duration-300 focus:border-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper disabled:opacity-50 [&_option]:bg-night [&_option]:text-paper';
-const LABEL = cn(MONO, 'mb-1 block text-concrete');
-const BTN_PRIMARY = cn(buttonVariants({ variant: 'court' }), 'h-11 justify-center px-6');
-const BTN_LINE = cn(buttonVariants({ variant: 'line' }), MONO, 'h-auto justify-center py-1 text-paper');
-const BTN_LINE_MUTED = cn(buttonVariants({ variant: 'line' }), MONO, 'h-auto justify-center py-1 text-concrete hover:text-paper');
-const ERROR_TEXT = cn(MONO, 'normal-case tracking-normal text-red-300');
 const TH = cn(MONO, 'whitespace-nowrap px-3 py-3 text-left font-normal text-concrete');
 const TD = 'px-3 py-4 align-top';
 const ROW = 'border-t border-paper/10 transition-colors last:border-b hover:bg-graphite/50';
 const SECTION_TITLE = SUBTITLE;
-const DIALOG_TITLE = SUBTITLE;
-
-const choiceClass = (selected: boolean) =>
-  cn(
-    MONO,
-    'border px-2 py-2.5 text-center outline-none transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper',
-    selected ? 'border-light text-paper' : 'border-paper/15 text-concrete hover:border-paper/40 hover:text-paper',
-  );
-
-/** Centered square night panel. Lives inside ModalPortal, so it re-scopes the landing tokens. */
-function DialogPanel({
-  onClose,
-  labelledBy,
-  wide = false,
-  children,
-}: {
-  onClose: () => void;
-  labelledBy: string;
-  wide?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="landing on-dark">
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-40 bg-night/80"
-        onClick={onClose}
-      />
-      <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
-        <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={labelledBy}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 16 }}
-          transition={{ duration: 0.22 }}
-          className={cn(
-            'pointer-events-auto relative max-h-[90svh] w-full overflow-y-auto border border-paper/10 bg-graphite p-6 text-paper sm:p-8',
-            wide ? 'sm:w-[480px]' : 'sm:w-[420px]',
-          )}
-        >
-          <LightLine className="absolute inset-x-0 top-0" delay={0.1} />
-          {children}
-        </motion.div>
-      </div>
-    </div>
-  );
-}
 
 function BookingsTable({ children }: { children: React.ReactNode }) {
   return (
@@ -185,7 +132,7 @@ function CollectDialog({ booking, onClose }: { booking: BookingDetail; onClose: 
       <DialogPanel onClose={onClose} labelledBy="collect-dialog-title">
         <h3 id="collect-dialog-title" className={DIALOG_TITLE}>Cobrar</h3>
         <p className={cn(MONO, 'mt-6 text-concrete')}>
-          <span className="text-paper">{booking.space.name}</span>
+          <span className="text-paper">{SPACE_TYPE_LABEL[booking.space.type]}</span>
           {' · '}{booking.slot.label}{' · '}{booking.customer.name}
         </p>
 
@@ -295,7 +242,7 @@ function VoidDialog({ booking, onClose }: { booking: BookingDetail; onClose: () 
       <DialogPanel onClose={onClose} labelledBy="void-dialog-title">
         <h3 id="void-dialog-title" className={DIALOG_TITLE}>Anular cobro</h3>
         <p className={cn(MONO, 'mt-6 text-concrete')}>
-          <span className="text-paper">{booking.space.name}</span>
+          <span className="text-paper">{SPACE_TYPE_LABEL[booking.space.type]}</span>
           {' · '}{booking.slot.label}{' · '}{booking.customer.name}
         </p>
         <p className="mt-6 text-base leading-relaxed text-paper/85">
@@ -691,8 +638,7 @@ function BookingRow({
     >
       {/* Space + slot */}
       <td className={cn(TD, 'min-w-0')}>
-        <p className="text-base font-semibold text-paper">{booking.space.name}</p>
-        <p className={cn(MONO, 'mt-1 text-concrete')}>{SPACE_LABELS[booking.space.type]}</p>
+        <p className="text-base font-semibold text-paper">{SPACE_TYPE_LABEL[booking.space.type]}</p>
         {booking.batch && (
           <p className={cn(MONO, 'mt-1 text-paper')}>
             {booking.batch.type === 'recurring_teacher' ? 'Turno fijo' : 'Mantenimiento'}
@@ -744,441 +690,6 @@ function BookingRow({
   );
 }
 
-// ── Manual booking dialog ─────────────────────────────────────────────────────
-function ManualBookingDialog({
-  defaultDate,
-  onClose,
-}: {
-  defaultDate: string;
-  onClose: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const [spaceId, setSpaceId] = useState<number | ''>('');
-  const [date, setDate] = useState(defaultDate);
-  const [slotId, setSlotId] = useState<number | ''>('');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-
-  const { data: spaces } = useQuery({ queryKey: ['spaces'], queryFn: getSpaces });
-
-  const { data: slots } = useQuery({
-    queryKey: ['slots', spaceId, date],
-    queryFn: () => getSlots(Number(spaceId), date),
-    enabled: !!spaceId && !!date,
-  });
-
-  const mutation = useMutation({
-    mutationFn: () =>
-      createManualBooking({
-        space_id: Number(spaceId),
-        slot_id: Number(slotId),
-        booking_date: date,
-        customer_name: name,
-        customer_phone: phone,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['all-bookings'] });
-      onClose();
-    },
-  });
-
-  return (
-    <ModalPortal>
-      <DialogPanel onClose={onClose} labelledBy="manual-dialog-title" wide>
-        <h3 id="manual-dialog-title" className={cn(DIALOG_TITLE, 'mb-8')}>Nueva reserva manual</h3>
-
-        <form
-          onSubmit={(e) => { e.preventDefault(); mutation.mutate(); }}
-          className="flex flex-col gap-6"
-        >
-          {/* Space */}
-          <div>
-            <label htmlFor="manual-space" className={LABEL}>Espacio</label>
-            <select
-              id="manual-space"
-              value={spaceId}
-              onChange={(e) => { setSpaceId(Number(e.target.value)); setSlotId(''); }}
-              required
-              className={FIELD}
-            >
-              <option value="">Seleccioná un espacio</option>
-              {spaces?.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Date */}
-          <div>
-            <label htmlFor="manual-date" className={LABEL}>Fecha</label>
-            <input
-              id="manual-date"
-              type="date"
-              value={date}
-              onChange={(e) => { setDate(e.target.value); setSlotId(''); }}
-              required
-              className={FIELD}
-            />
-          </div>
-
-          {/* Slot */}
-          <div>
-            <span className={LABEL}>Turno</span>
-            {!spaceId ? (
-              <p className={cn(MONO, 'py-2 text-concrete')}>Seleccioná un espacio primero.</p>
-            ) : !slots?.length ? (
-              <p className={cn(MONO, 'py-2 text-concrete')}>Sin turnos disponibles para esta fecha.</p>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                {slots.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={slotId === s.id}
-                    onClick={() => setSlotId(s.id)}
-                    className={choiceClass(slotId === s.id)}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Customer */}
-          <div>
-            <span className={LABEL}>Cliente</span>
-            <div className="flex flex-col gap-3">
-              <input
-                type="text"
-                aria-label="Nombre completo"
-                placeholder="Nombre completo"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                className={FIELD}
-              />
-              <input
-                type="tel"
-                aria-label="Teléfono"
-                placeholder="Teléfono"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                required
-                className={FIELD}
-              />
-            </div>
-          </div>
-
-          {mutation.error && (
-            <p role="alert" className={ERROR_TEXT}>{mutation.error.message}</p>
-          )}
-
-          <div className="mt-2 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <button type="button" onClick={onClose} className={BTN_LINE}>
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={!spaceId || !slotId || !name || !phone || mutation.isPending}
-              className={BTN_PRIMARY}
-            >
-              {mutation.isPending ? 'Guardando...' : 'Confirmar reserva'}
-            </button>
-          </div>
-        </form>
-      </DialogPanel>
-    </ModalPortal>
-  );
-}
-
-// ── Recurring booking dialog (turno fijo semanal) ─────────────────────────────
-function RecurringBookingDialog({ defaultDate, onClose }: { defaultDate: string; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const [spaceId, setSpaceId] = useState<number | ''>('');
-  const [weekday, setWeekday] = useState<number | null>(null);
-  const [slotId, setSlotId] = useState<number | ''>('');
-  const [startDate, setStartDate] = useState(defaultDate);
-  const [endDate, setEndDate] = useState('');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [note, setNote] = useState('');
-  const [result, setResult] = useState<{ created: number; skipped: number } | null>(null);
-
-  const { data: spaces } = useQuery({ queryKey: ['spaces'], queryFn: getSpaces });
-  const { data: slots } = useQuery({
-    queryKey: ['slots', spaceId, startDate],
-    queryFn: () => getSlots(Number(spaceId), startDate),
-    enabled: !!spaceId && !!startDate,
-  });
-
-  const mutation = useMutation({
-    mutationFn: () =>
-      createRecurringBooking({
-        space_id: Number(spaceId),
-        slot_id: Number(slotId),
-        weekday: weekday!,
-        customer_name: name,
-        customer_phone: phone,
-        start_date: startDate,
-        end_date: endDate,
-        note: note || undefined,
-      }),
-    onSuccess: (r) => {
-      queryClient.invalidateQueries({ queryKey: ['batches'] });
-      setResult({ created: r.created_dates.length, skipped: r.skipped_dates.length });
-    },
-  });
-
-  const setOneYear = () => {
-    if (!startDate) return;
-    const d = new Date(startDate + 'T12:00:00');
-    d.setFullYear(d.getFullYear() + 1);
-    setEndDate(d.toISOString().slice(0, 10));
-  };
-
-  return (
-    <ModalPortal>
-      <DialogPanel onClose={onClose} labelledBy="recurring-dialog-title" wide>
-        {result ? (
-          <>
-            <h3 id="recurring-dialog-title" className={cn(DIALOG_TITLE, 'mb-6')}>Turno fijo creado</h3>
-            <p className="text-base leading-relaxed text-paper/85">
-              Se reservaron <strong className="font-semibold text-paper">{result.created}</strong> fechas.
-            </p>
-            {result.skipped > 0 && (
-              <p className="mt-3 text-base leading-relaxed text-light">
-                {result.skipped} fechas ya estaban ocupadas y se saltearon — revisá la lista para ver cuáles.
-              </p>
-            )}
-            <button type="button" onClick={onClose} className={cn(BTN_PRIMARY, 'mt-8 w-full')}>
-              Listo
-            </button>
-          </>
-        ) : (
-          <>
-            <h3 id="recurring-dialog-title" className={cn(DIALOG_TITLE, 'mb-4')}>Nuevo turno fijo</h3>
-            <p className="mb-8 text-base leading-relaxed text-paper/85">Repite el mismo turno todas las semanas, para un profesor u otro cliente fijo.</p>
-
-            <form onSubmit={(e) => { e.preventDefault(); mutation.mutate(); }} className="flex flex-col gap-6">
-              <div>
-                <label htmlFor="recurring-space" className={LABEL}>Espacio</label>
-                <select id="recurring-space" value={spaceId} onChange={(e) => { setSpaceId(Number(e.target.value)); setSlotId(''); }} required className={FIELD}>
-                  <option value="">Seleccioná un espacio</option>
-                  {spaces?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </div>
-
-              <div>
-                <span className={LABEL}>Día de la semana</span>
-                <div className="grid grid-cols-7 gap-1.5">
-                  {WEEKDAYS_SHORT.map((label, i) => (
-                    <button key={i} type="button" aria-pressed={weekday === i} onClick={() => setWeekday(i)}
-                      className={cn(choiceClass(weekday === i), 'px-0')}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <span className={LABEL}>Turno</span>
-                {!spaceId ? (
-                  <p className={cn(MONO, 'py-2 text-concrete')}>Seleccioná un espacio primero.</p>
-                ) : !slots?.length ? (
-                  <p className={cn(MONO, 'py-2 text-concrete')}>Sin turnos para este espacio.</p>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2">
-                    {slots.map((s) => (
-                      <button key={s.id} type="button" aria-pressed={slotId === s.id} onClick={() => setSlotId(s.id)}
-                        className={choiceClass(slotId === s.id)}
-                      >
-                        {s.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="recurring-start" className={LABEL}>Desde</label>
-                  <input id="recurring-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required className={FIELD} />
-                </div>
-                <div>
-                  <label htmlFor="recurring-end" className={LABEL}>Hasta</label>
-                  <input id="recurring-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required className={FIELD} />
-                </div>
-              </div>
-              <button type="button" onClick={setOneYear} className={cn(BTN_LINE_MUTED, 'self-start -mt-3')}>
-                Poner 1 año desde la fecha de inicio
-              </button>
-
-              <div>
-                <span className={LABEL}>Cliente / profesor</span>
-                <div className="flex flex-col gap-3">
-                  <input type="text" aria-label="Nombre completo" placeholder="Nombre completo" value={name} onChange={(e) => setName(e.target.value)} required className={FIELD} />
-                  <input type="tel" aria-label="Teléfono" placeholder="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} required className={FIELD} />
-                  <input type="text" aria-label="Nota (opcional)" placeholder="Nota (opcional, ej. 'Clases de pádel')" value={note} onChange={(e) => setNote(e.target.value)} className={FIELD} />
-                </div>
-              </div>
-
-              {mutation.error && <p role="alert" className={ERROR_TEXT}>{mutation.error.message}</p>}
-
-              <div className="mt-2 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <button type="button" onClick={onClose} className={BTN_LINE}>
-                  Cancelar
-                </button>
-                <button type="submit" disabled={!spaceId || weekday === null || !slotId || !startDate || !endDate || !name || !phone || mutation.isPending}
-                  className={BTN_PRIMARY}
-                >
-                  {mutation.isPending ? 'Guardando...' : 'Crear turno fijo'}
-                </button>
-              </div>
-            </form>
-          </>
-        )}
-      </DialogPanel>
-    </ModalPortal>
-  );
-}
-
-// ── Maintenance block dialog ───────────────────────────────────────────────────
-function MaintenanceBlockDialog({ defaultDate, onClose }: { defaultDate: string; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const [spaceId, setSpaceId] = useState<number | ''>('');
-  const [wholeSpace, setWholeSpace] = useState(true);
-  const [slotId, setSlotId] = useState<number | ''>('');
-  const [startDate, setStartDate] = useState(defaultDate);
-  const [endDate, setEndDate] = useState(defaultDate);
-  const [reason, setReason] = useState('');
-  const [result, setResult] = useState<{ created: number; skipped: number } | null>(null);
-
-  const { data: spaces } = useQuery({ queryKey: ['spaces'], queryFn: getSpaces });
-  const { data: slots } = useQuery({
-    queryKey: ['slots', spaceId, startDate],
-    queryFn: () => getSlots(Number(spaceId), startDate),
-    enabled: !!spaceId && !!startDate && !wholeSpace,
-  });
-
-  const mutation = useMutation({
-    mutationFn: () =>
-      createMaintenanceBlock({
-        space_id: Number(spaceId),
-        slot_id: wholeSpace ? null : Number(slotId),
-        start_date: startDate,
-        end_date: endDate,
-        reason,
-      }),
-    onSuccess: (r) => {
-      queryClient.invalidateQueries({ queryKey: ['batches'] });
-      setResult({ created: r.created_dates.length, skipped: r.skipped_dates.length });
-    },
-  });
-
-  return (
-    <ModalPortal>
-      <DialogPanel onClose={onClose} labelledBy="block-dialog-title" wide>
-        {result ? (
-          <>
-            <h3 id="block-dialog-title" className={cn(DIALOG_TITLE, 'mb-6')}>Bloqueo creado</h3>
-            <p className="text-base leading-relaxed text-paper/85">
-              Se bloquearon <strong className="font-semibold text-paper">{result.created}</strong> turnos.
-            </p>
-            {result.skipped > 0 && (
-              <p className="mt-3 text-base leading-relaxed text-light">
-                {result.skipped} ya tenían una reserva y se saltearon — esa reserva sigue en pie, contactá al cliente si hace falta reprogramarla.
-              </p>
-            )}
-            <button type="button" onClick={onClose} className={cn(BTN_PRIMARY, 'mt-8 w-full')}>
-              Listo
-            </button>
-          </>
-        ) : (
-          <>
-            <h3 id="block-dialog-title" className={cn(DIALOG_TITLE, 'mb-4')}>Nuevo bloqueo por mantenimiento</h3>
-            <p className="mb-8 text-base leading-relaxed text-paper/85">Bloquea uno o todos los turnos de una cancha durante un rango de días.</p>
-
-            <form onSubmit={(e) => { e.preventDefault(); mutation.mutate(); }} className="flex flex-col gap-6">
-              <div>
-                <label htmlFor="block-space" className={LABEL}>Espacio</label>
-                <select id="block-space" value={spaceId} onChange={(e) => { setSpaceId(Number(e.target.value)); setSlotId(''); }} required className={FIELD}>
-                  <option value="">Seleccioná un espacio</option>
-                  {spaces?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </div>
-
-              <div className="flex gap-2">
-                <button type="button" aria-pressed={wholeSpace} onClick={() => setWholeSpace(true)}
-                  className={cn(choiceClass(wholeSpace), 'flex-1')}
-                >
-                  Todos los turnos
-                </button>
-                <button type="button" aria-pressed={!wholeSpace} onClick={() => setWholeSpace(false)}
-                  className={cn(choiceClass(!wholeSpace), 'flex-1')}
-                >
-                  Un turno puntual
-                </button>
-              </div>
-
-              {!wholeSpace && (
-                <div>
-                  <span className={LABEL}>Turno</span>
-                  {!spaceId ? (
-                    <p className={cn(MONO, 'py-2 text-concrete')}>Seleccioná un espacio primero.</p>
-                  ) : !slots?.length ? (
-                    <p className={cn(MONO, 'py-2 text-concrete')}>Sin turnos para este espacio.</p>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-2">
-                      {slots.map((s) => (
-                        <button key={s.id} type="button" aria-pressed={slotId === s.id} onClick={() => setSlotId(s.id)}
-                          className={choiceClass(slotId === s.id)}
-                        >
-                          {s.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="block-start" className={LABEL}>Desde</label>
-                  <input id="block-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required className={FIELD} />
-                </div>
-                <div>
-                  <label htmlFor="block-end" className={LABEL}>Hasta</label>
-                  <input id="block-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required className={FIELD} />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="block-reason" className={LABEL}>Motivo</label>
-                <input id="block-reason" type="text" placeholder="Ej. Cambio de red, poda, pintura..." value={reason} onChange={(e) => setReason(e.target.value)} required className={FIELD} />
-              </div>
-
-              {mutation.error && <p role="alert" className={ERROR_TEXT}>{mutation.error.message}</p>}
-
-              <div className="mt-2 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <button type="button" onClick={onClose} className={BTN_LINE}>
-                  Cancelar
-                </button>
-                <button type="submit" disabled={!spaceId || (!wholeSpace && !slotId) || !startDate || !endDate || !reason || mutation.isPending}
-                  className={BTN_PRIMARY}
-                >
-                  {mutation.isPending ? 'Guardando...' : 'Crear bloqueo'}
-                </button>
-              </div>
-            </form>
-          </>
-        )}
-      </DialogPanel>
-    </ModalPortal>
-  );
-}
-
 // ── Fixed slots panel (turnos fijos + bloqueos) ────────────────────────────────
 function BatchesTable({ children }: { children: React.ReactNode }) {
   return (
@@ -1208,11 +719,11 @@ function BatchRow({ batch, onCancel }: { batch: BookingBatch; onCancel: (b: Book
       className={ROW}
     >
       <td className={TD}>
-        <p className="text-base font-semibold text-paper">{batch.space.name}</p>
-        <p className={cn(MONO, 'mt-1 text-concrete')}>{isRecurring ? 'Turno fijo' : 'Mantenimiento'}</p>
+        <p className="text-base font-semibold text-paper">{SPACE_TYPE_LABEL[batch.space.type]}</p>
+        <p className={cn(MONO, 'mt-1 text-concrete')}>{isRecurring ? 'Turno fijo' : batch.all_spaces ? 'Mantenimiento, todos' : 'Mantenimiento'}</p>
       </td>
       <td className={cn(TD, MONO, 'whitespace-nowrap text-paper')}>
-        {batch.slot?.label ?? 'Todos los turnos'}
+        {batchTime(batch)}
       </td>
       <td className={cn(TD, MONO, 'whitespace-nowrap text-concrete')}>
         {isRecurring && batch.weekday !== undefined
@@ -1311,7 +822,7 @@ function FixedSlotsPanel({ defaultDate }: { defaultDate: string }) {
             <DialogPanel onClose={() => setCancelTarget(null)} labelledBy="cancel-batch-title">
               <h3 id="cancel-batch-title" className={DIALOG_TITLE}>¿Cancelar toda la serie?</h3>
               <p className="mt-6 text-base leading-relaxed text-paper/85">
-                Se van a cancelar todas las ocurrencias futuras de <strong className="font-semibold text-paper">{cancelTarget.space.name}</strong>
+                Se van a cancelar todas las ocurrencias futuras de <strong className="font-semibold text-paper">{SPACE_TYPE_LABEL[cancelTarget.space.type]}</strong>
                 {' — '}{cancelTarget.reason}. Las que ya pasaron quedan como historial.
               </p>
               {cancelMutation.error && <p role="alert" className={cn(ERROR_TEXT, 'mt-4')}>{cancelMutation.error.message}</p>}
@@ -1334,96 +845,6 @@ function FixedSlotsPanel({ defaultDate }: { defaultDate: string }) {
         {showRecurring && <RecurringBookingDialog defaultDate={defaultDate} onClose={() => setShowRecurring(false)} />}
         {showBlock && <MaintenanceBlockDialog defaultDate={defaultDate} onClose={() => setShowBlock(false)} />}
       </AnimatePresence>
-    </div>
-  );
-}
-
-// ── Space form (must be outside SpacesPanel to avoid focus loss on re-render) ──
-function SpaceForm({ form, setForm, showNew, onCancel, onSubmit, isPending, submitLabel }: {
-  form: { name: string; type: string; description: string; price_per_slot: string };
-  setForm: React.Dispatch<React.SetStateAction<{ name: string; type: string; description: string; price_per_slot: string }>>;
-  showNew: boolean;
-  onCancel: () => void;
-  onSubmit: () => void;
-  isPending: boolean;
-  submitLabel: string;
-}) {
-  return (
-    <div className="mt-6 flex flex-col gap-5 border-l border-paper/15 pl-5">
-      <input aria-label="Nombre" placeholder="Nombre" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className={FIELD} />
-      {showNew && (
-        <select aria-label="Tipo de espacio" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className={FIELD}>
-          <option value="cancha_padel">Pádel</option>
-          <option value="cancha_futbol">Fútbol</option>
-          <option value="cancha_padbol">Padbol</option>
-          <option value="cancha_beach_voley">Beach vóley</option>
-          <option value="quincho">Quincho / Salón</option>
-        </select>
-      )}
-      <input aria-label="Descripción (opcional)" placeholder="Descripción (opcional)" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} className={FIELD} />
-      <input aria-label="Precio por turno" type="number" placeholder="Precio por turno" value={form.price_per_slot} onChange={e => setForm(f => ({ ...f, price_per_slot: e.target.value }))} className={FIELD} />
-      <div className="mt-2 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <button type="button" onClick={onCancel} className={BTN_LINE}>Cancelar</button>
-        <button type="button" onClick={onSubmit} disabled={isPending || !form.name || !form.price_per_slot} className={BTN_PRIMARY}>{isPending ? 'Guardando...' : submitLabel}</button>
-      </div>
-    </div>
-  );
-}
-
-// ── Spaces panel (admin only) ─────────────────────────────────────────────────
-function SpacesPanel() {
-  const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<number | null>(null);
-  const [showNew, setShowNew] = useState(false);
-
-  const { data: spaces, isLoading } = useQuery({ queryKey: ['spaces'], queryFn: getSpaces });
-
-  const [form, setForm] = useState({ name: '', type: 'cancha_padel', description: '', price_per_slot: '' });
-
-  const createMutation = useMutation({
-    mutationFn: () => createSpace({ name: form.name, type: form.type as SpaceType, description: form.description, price_per_slot: Number(form.price_per_slot) }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['spaces'] }); setShowNew(false); setForm({ name: '', type: 'cancha_padel', description: '', price_per_slot: '' }); },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: (id: number) => updateSpace(id, { name: form.name, description: form.description, price_per_slot: Number(form.price_per_slot) }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['spaces'] }); setEditing(null); },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => deleteSpace(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['spaces'] }),
-  });
-
-  return (
-    <div>
-      <div className="mb-8 flex items-center justify-end">
-        {!showNew && <button type="button" onClick={() => { setShowNew(true); setEditing(null); }} className={BTN_PRIMARY}>Nuevo espacio</button>}
-      </div>
-      {showNew && <div className="mb-10"><SpaceForm form={form} setForm={setForm} showNew={showNew} onCancel={() => { setShowNew(false); setEditing(null); }} onSubmit={() => createMutation.mutate()} isPending={createMutation.isPending} submitLabel="Crear espacio" /></div>}
-      {isLoading ? (
-        <div aria-busy="true" aria-label="Cargando espacios" className="flex flex-col gap-4">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 animate-pulse bg-graphite motion-reduce:animate-none" />)}</div>
-      ) : (
-        <ul>
-          {spaces?.map(space => {
-            return (
-              <li key={space.id} className="border-t border-paper/10 py-5 last:border-b">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="truncate text-base font-semibold text-paper">{space.name}</p>
-                    <p className={cn(MONO, 'mt-1 text-concrete')}>{SPACE_LABELS[space.type]} · <span className="text-paper">${space.price_per_slot.toLocaleString('es-AR')}</span> / turno</p>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <button type="button" aria-label={`Editar ${space.name}`} onClick={() => { setEditing(space.id); setShowNew(false); setForm({ name: space.name, type: space.type, description: space.description ?? '', price_per_slot: String(space.price_per_slot) }); }} className="p-2.5 text-concrete outline-none transition-colors hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"><Pencil size={16} /></button>
-                    <button type="button" aria-label={`Eliminar ${space.name}`} onClick={() => deleteMutation.mutate(space.id)} className="p-2.5 text-concrete outline-none transition-colors hover:text-red-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"><Trash2 size={16} /></button>
-                  </div>
-                </div>
-                {editing === space.id && <SpaceForm form={form} setForm={setForm} showNew={false} onCancel={() => setEditing(null)} onSubmit={() => updateMutation.mutate(space.id)} isPending={updateMutation.isPending} submitLabel="Guardar cambios" />}
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </div>
   );
 }
@@ -1784,7 +1205,7 @@ export default function StaffPanelPage() {
             <DialogPanel onClose={() => setCancelTarget(null)} labelledBy="cancel-booking-title">
               <h3 id="cancel-booking-title" className={DIALOG_TITLE}>¿Cancelar reserva?</h3>
               <p className={cn(MONO, 'mt-6 text-concrete')}>
-                <span className="text-paper">{cancelTarget.space.name}</span>
+                <span className="text-paper">{SPACE_TYPE_LABEL[cancelTarget.space.type]}</span>
                 {' · '}
                 {cancelTarget.customer.name}
                 {' · '}

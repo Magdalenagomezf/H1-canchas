@@ -93,3 +93,14 @@ test('the home page goes from the club to the times of what is chosen', async ({
   await times.click();
   await expect(page).toHaveURL(/\/canchas\/quincho$/);
 });
+
+test('further down, the home page answers what people ask before booking', async ({ page }) => {
+  await page.goto('/');
+  for (const name of ['Paseo H1', 'Cómo reservar', 'Antes de reservar']) {
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  }
+  const answer = page.getByText('También vendemos pelotas');
+  await expect(answer).toBeHidden();
+  await page.getByText('¿Alquilan paletas?').click();
+  await expect(answer).toBeVisible();
+});

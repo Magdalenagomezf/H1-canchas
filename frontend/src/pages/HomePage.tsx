@@ -1,10 +1,9 @@
 import { ClubHero } from '@/components/landing/ClubHero';
-import { Complex } from '@/components/landing/Complex';
-import { FinalCta } from '@/components/landing/FinalCta';
 import { HowToBook } from '@/components/landing/HowToBook';
 import { LandingFooter } from '@/components/landing/LandingFooter';
 import { LandingNav } from '@/components/landing/LandingNav';
 import { Place } from '@/components/landing/Place';
+import { Questions } from '@/components/landing/Questions';
 
 // No animate-fade-up here: a transform on an ancestor breaks the fixed nav.
 export default function HomePage() {
@@ -16,9 +15,8 @@ export default function HomePage() {
       <main>
         <ClubHero />
         <Place />
-        <Complex />
         <HowToBook />
-        <FinalCta />
+        <Questions />
       </main>
       <LandingFooter />
     </div>

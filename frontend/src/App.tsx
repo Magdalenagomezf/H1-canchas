@@ -3,14 +3,14 @@ import Navbar from './components/Navbar';
 import { useAuth } from './hooks/useAuth';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
-import SpacesPage from './pages/SpacesPage';
-import SpaceDetailPage from './pages/SpaceDetailPage';
+import SchedulePage from './pages/SchedulePage';
 import MyBookingsPage from './pages/MyBookingsPage';
 import StaffPanelPage from './pages/StaffPanelPage';
 import PaymentResultPage from './pages/PaymentResultPage';
 import ProfilePage from './pages/ProfilePage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import type { PendingBooking } from './lib/schedule';
 
 function PrivateRoute() {
   const { isAuthenticated } = useAuth();
@@ -21,7 +21,7 @@ function PrivateRoute() {
 function PublicOnlyRoute() {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
-  const state = location.state as { from?: { pathname: string; search?: string }; pendingBooking?: { date: string; slotId: number } } | null;
+  const state = location.state as { from?: { pathname: string; search?: string }; pendingBooking?: PendingBooking } | null;
   if (!isAuthenticated) return <Outlet />;
   const target = state?.from ? state.from.pathname + (state.from.search ?? '') : '/';
   return <Navigate to={target} state={state?.pendingBooking ? { pendingBooking: state.pendingBooking } : undefined} replace />;
@@ -36,7 +36,7 @@ function StaffRoute() {
 
 // Routes that render their own landing-styled nav instead of the legacy Navbar.
 const LANDING_PATHS = [
-  '/', '/login', '/recuperar-contrasena', '/restablecer-contrasena', '/canchas', '/canchas/:id',
+  '/', '/login', '/recuperar-contrasena', '/restablecer-contrasena', '/canchas', '/canchas/:tipo',
   '/mis-reservas', '/pago/resultado/:bookingId', '/panel', '/mi-perfil',
 ];
 
@@ -50,8 +50,8 @@ export default function App() {
       {!isLandingPath(pathname) && <Navbar />}
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/canchas" element={<SpacesPage />} />
-        <Route path="/canchas/:id" element={<SpaceDetailPage />} />
+        <Route path="/canchas" element={<Navigate to="/canchas/padel" replace />} />
+        <Route path="/canchas/:tipo" element={<SchedulePage />} />
         {/* Not public-only: a signed-in user may also open the link from the email. */}
         <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
         <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />

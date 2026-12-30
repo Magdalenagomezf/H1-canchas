@@ -252,8 +252,8 @@ Si dos requests llegan al mismo tiempo, el primero inserta y el segundo falla en
 | `/login` | LoginPage | ✅ Login + Registro en tabs, manejo de errores. Rediseñada con el estilo de la landing (la lógica no cambió) |
 | `/recuperar-contrasena` | ForgotPasswordPage | ✅ Pide el email y muestra siempre la misma confirmación. Se llega desde "¿Olvidaste tu contraseña?" en el login |
 | `/restablecer-contrasena` | ResetPasswordPage | ✅ Abre desde el link del mail: lee el token del fragmento, pide la contraseña nueva dos veces y muestra el éxito con link al login, o el error de link inválido con link para pedir uno nuevo |
-| `/canchas` | SpacesPage | ✅ Rediseñada. Filtros por tipo (TODOS + 5 tipos). En TODOS muestra una grilla compacta de 3 columnas (`SpacesGrid`); con un filtro activo muestra el índice tipográfico grande (`SpacesIndex`) |
-| `/canchas/:id` | SpaceDetailPage | ✅ Detalle, selector de fecha, grilla de slots disponibles, reserva, modal con resumen de la seña antes de ir a Mercado Pago. Rediseñada: galería, pasos "01/ Fecha" y "02/ Turno", resumen fijo (barra inferior en mobile). Lógica de reserva y pago sin cambios |
+| `/canchas` | — | Lleva a `/canchas/padel` |
+| `/canchas/:tipo` | SchedulePage | ✅ Horarios de un tipo de espacio (`padel`, `quincho`, `futbol`, `padbol`, `beach-voley`): día, hora y seña en el mismo panel, con `GET /availability`. Nadie elige el espacio. "Cambiar horario" cancela la reserva sin pagar. Una dirección vieja con el id de un espacio lleva a `/canchas/padel` |
 | `/mis-reservas` | MyBookingsPage | ✅ Lista de reservas (activas / historial), cancelar con dialog de confirmación. Rediseñada: filas con hairlines y estados en mono |
 | `/pago/resultado/:bookingId` | PaymentResultPage | ✅ Página de retorno desde Mercado Pago con el estado del pago. Rediseñada: título grande según el estado, resumen de la reserva y CTAs |
 | `/panel` | StaffPanelPage | ✅ Panel receptionist/admin — reservas del día con navegación, reserva manual, turnos fijos y bloqueos, gestión de canchas y usuarios (admin). Rediseñada: tabs en mono, tablas sin bordes con scroll horizontal propio en mobile, modales con el estilo nuevo |
@@ -265,9 +265,10 @@ Si dos requests llegan al mismo tiempo, el primero inserta y el segundo falla en
 
 ### Componentes compartidos
 - `Navbar` — el nav viejo. Ya no se muestra en ninguna ruta (todas usan `LandingNav`); solo aparecería en una URL inexistente. Candidato a eliminar
-- `components/landing/` — un componente por sección de la landing, `LandingNav` (nav de todas las rutas, con Mis reservas, Panel para staff y Salir), `SpacesIndex` (índice tipográfico compartido por la home y `/canchas`), `SpacesGrid` (grilla compacta de `/canchas`) y `spaceHelpers.ts`
+- `components/landing/` — un componente por sección de la landing, `LandingNav` (nav de todas las rutas, con Mis reservas, Panel para staff y Salir), `SpacesIndex` (índice tipográfico de la home) y `spaceHelpers.ts`
+- `components/schedule/` — las piezas de la pantalla de horarios; `useSchedule` tiene la lógica
 - `App.tsx` — `LANDING_PATHS` + `matchPath` decide qué rutas ocultan el `Navbar` viejo
-- `SpaceCard` + `SpaceCardSkeleton` — usado en HomePage y SpacesPage
+- `SpaceCard` + `SpaceCardSkeleton` — sin uso, se borra en el paso 9 del rediseño
 
 ### Hooks
 - `useAuth` — contexto global de autenticación, persiste en sessionStorage (aislamiento por tab)
@@ -354,7 +355,7 @@ Resueltos: bloqueo de canchas por fecha (implementado como booking batches de ti
 2. **Placeholders en `content.ts`**: número de WhatsApp (hoy falso), link de Google Maps, dirección y cantidades de `FACTS` (canchas y quinchos).
 3. **Verificar mobile** (375px y 768px) y un **login/registro de punta a punta** con el diseño nuevo.
 3b. **Probar el panel a mano** (reserva manual, turno fijo, bloqueo, cancelar) y el flujo de reserva hasta el modal de pago: el rediseño de esas páginas no se revisó visualmente.
-3c. **Mercado Pago en producción**: `SpaceDetailPage` usa `sandbox_init_point` (URL de pruebas). En producción debería usar `init_point`; es un cambio de lógica de pago, pendiente de decidir.
+3c. **Mercado Pago en producción**: `HeldTurnPanel` usa `sandbox_init_point` (URL de pruebas). En producción debería usar `init_point`; es un cambio de lógica de pago, pendiente de decidir.
 3d. **Eliminar el `Navbar` viejo** (`components/Navbar.tsx`) o usarlo como fallback de una página 404.
 3e. **Más fotos** para padbol y beach vóley (hoy 1 cada uno en `public/spaces/`).
 4. Menores de la revisión de código:

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import type { Space } from '@/types';
+import { slugOfType } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 import { SPACE_TYPE_LABEL } from './content';
 import { FadeIn, ImageReveal } from './Reveal';
@@ -26,7 +27,7 @@ function SpaceRow({
     <li className="relative border-t border-paper/10 last:border-b">
       <FadeIn>
         <Link
-          to={`/canchas/${space.id}`}
+          to={`/canchas/${slugOfType(space.type)}`}
           onMouseEnter={onActivate}
           onFocus={onActivate}
           className="group relative block py-7 md:py-9"

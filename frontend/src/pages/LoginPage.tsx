@@ -6,6 +6,7 @@ import { GoogleLogin } from '@react-oauth/google';
 import { login, loginWithGoogle, register } from '../api/auth';
 import { useAuth } from '../hooks/useAuth';
 import { GOOGLE_CLIENT_ID } from '@/lib/google';
+import type { PendingBooking } from '@/lib/schedule';
 import { Field, FormFooter, PasswordInput, inputClass } from '@/components/auth/AuthForm';
 import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
@@ -24,7 +25,7 @@ export default function LoginPage() {
   const { setAuth } = useAuth();
   const reduce = useReducedMotion();
 
-  const state = location.state as { from?: Location; tab?: string; pendingBooking?: { date: string; slotId: number } } | null;
+  const state = location.state as { from?: Location; tab?: string; pendingBooking?: PendingBooking } | null;
   const redirectTo = state?.from
     ? state.from.pathname + (state.from.search ?? '')
     : '/';

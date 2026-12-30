@@ -12,6 +12,7 @@ import { SectionLabel } from '@/components/landing/SectionLabel';
 import { CONTAINER, GRID, MONO, PAGE_TITLE } from '@/components/landing/ui';
 import { cn } from '@/lib/utils';
 import { fieldOfError, safeNext, type ProfileField } from '@/lib/profile';
+import type { PendingBooking } from '@/lib/schedule';
 
 const inputClass =
   'w-full border-0 border-b border-paper/25 bg-transparent py-3 text-lg text-paper placeholder:text-paper/30 outline-none transition-colors duration-300 focus:border-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper';
@@ -21,7 +22,7 @@ export interface ProfileLocationState {
   /** Message shown above the form, e.g. why the user was sent here. */
   notice?: string;
   /** Booking selection to restore when returning to `next`. */
-  pendingBooking?: { date: string; slotId: number };
+  pendingBooking?: PendingBooking;
 }
 
 function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {

@@ -18,6 +18,21 @@ export interface SpaceSlot {
   available?: boolean;
 }
 
+/** A time of a type of space (GET /availability): free if any space of the type is. */
+export interface TypeSlot {
+  label: string;
+  start_time: string;
+  end_time: string;
+  available: boolean;
+}
+
+export interface TypeAvailability {
+  space_type: SpaceType;
+  date: string;
+  price_per_slot: number | null; // null when the type has no times
+  slots: TypeSlot[];
+}
+
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed';
 
 export interface BookingSpaceInfo {

@@ -62,7 +62,7 @@ Niveles de devolución de la seña (de menor a mayor trabajo). Hoy, con la seña
 1. **Lo actual + política visible.** El staff decide cada caso y devuelve a mano. Sin código, salvo el texto. ← propuesto para inaugurar.
 2. **Regla de 24 h, devolución manual.** El cliente cancela solo; con más de 24 h, la reserva queda en "devolución pendiente" en el panel y el recepcionista la devuelve desde Mercado Pago y la marca como hecha.
 3. **Regla de 24 h, devolución automática** por la API de Mercado Pago. Lo más caro: necesita manejar devoluciones rechazadas o sin respuesta (estado intermedio, reintentos, aviso al staff). Solo si el volumen lo justifica.
-- [ ] Pasar de `sandbox_init_point` a `init_point` en producción (hoy `SpaceDetailPage` usa siempre la URL de pruebas).
+- [ ] Pasar de `sandbox_init_point` a `init_point` en producción (hoy `HeldTurnPanel` usa siempre la URL de pruebas).
 - [ ] Credenciales reales y URL del webhook de producción.
 - [ ] Probar un pago real chico de punta a punta.
 

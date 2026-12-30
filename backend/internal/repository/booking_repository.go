@@ -12,6 +12,7 @@ import (
 	"H1-canchas/pkg/database"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 )
 
 type bookingRepo struct {
@@ -125,6 +126,10 @@ func (r *bookingRepo) Create(ctx context.Context, tx database.Tx, b *domain.Book
 		b.BatchID,
 	).Scan(&id)
 
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Constraint == "unique_active_booking" {
+		return 0, domain.ErrDuplicateBooking
+	}
 	if err != nil {
 		return 0, fmt.Errorf("bookingRepo.Create: %w", err)
 	}
@@ -535,19 +540,19 @@ func (r *bookingRepo) ExpirePendingBookings(ctx context.Context, spaceID, slotID
 	return rowsAffected, nil
 }
 
+const expireStaleHoldsQuery = `
+	UPDATE bookings
+	SET status = 'expired'
+	WHERE status = 'pending'
+	AND expires_at IS NOT NULL
+	AND expires_at < now()`
+
 // ExpireAllStalePending es un sweep global (housekeeping) para un ticker
 // de background: transiciona a 'expired' cualquier reserva pending cuyo
 // hold ya venció, sin filtrar por space/slot/fecha. No es la garantía de
 // corrección — eso lo da el sweep acotado de ExpirePendingBookings.
 func (r *bookingRepo) ExpireAllStalePending(ctx context.Context) (int64, error) {
-	query := `
-		UPDATE bookings
-		SET status = 'expired'
-		WHERE status = 'pending'
-		AND expires_at IS NOT NULL
-		AND expires_at < now()`
-
-	result, err := r.db.ExecContext(ctx, query)
+	result, err := r.db.ExecContext(ctx, expireStaleHoldsQuery)
 	if err != nil {
 		return 0, fmt.Errorf("bookingRepo.ExpireAllStalePending: %w", err)
 	}

@@ -55,6 +55,8 @@ var (
 
 	ErrSlotLabelRequired       = errors.New("el label del slot es obligatorio")
 	ErrSlotNotAvailable        = errors.New("el turno no está disponible")
+	ErrTypeSlotNotOffered      = errors.New("ese horario no existe para ese tipo de espacio")
+	ErrInvalidSlotTime         = errors.New("horario inválido, usá el formato HH:MM")
 	ErrSlotDoesNotBelong       = errors.New("el slot no pertenece al espacio indicado")
 	ErrBookingAlreadyCancelled = errors.New("la reserva ya está cancelada")
 	ErrBookingAlreadyCompleted = errors.New("la reserva ya está finalizada")

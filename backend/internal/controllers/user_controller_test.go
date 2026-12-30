@@ -34,7 +34,7 @@ type mockUserService struct {
 	updateProfileFn   func(ctx context.Context, userID int64, name, email, phone *string) (*domain.User, error)
 }
 
-func ptr(s string) *string { return &s }
+func ptr[T any](v T) *T { return &v }
 
 func (m *mockUserService) LoginWithGoogle(ctx context.Context, credential string) (*domain.User, string, error) {
 	if m.loginWithGoogleFn != nil {

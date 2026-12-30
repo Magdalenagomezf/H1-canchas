@@ -17,6 +17,8 @@ import (
 
 // mockBookingBatchService implements bookingBatchServiceI for controller tests.
 type mockBookingBatchService struct {
+	byType byTypeCall // type_target_test.go
+
 	recurringFn func(ctx context.Context, createdBy, spaceID, slotID int64, weekday int,
 		customerName, customerPhone string, startDate, endDate time.Time, note string,
 	) (*domain.BookingBatch, []time.Time, []time.Time, error)
@@ -327,8 +329,8 @@ func TestBookingBatchController_GetAll_ReturnsDetails(t *testing.T) {
 	svc := &mockBookingBatchService{
 		getAllFn: func(context.Context, *string) ([]domain.BookingBatchDetail, error) {
 			return []domain.BookingBatchDetail{
-				{ID: 1, Type: domain.BatchTypeRecurringTeacher, SpaceID: 3, SpaceName: "Cancha 1", SlotID: &slotID, SlotLabel: &label},
-				{ID: 2, Type: domain.BatchTypeMaintenance, SpaceID: 4, SpaceName: "Quincho"},
+				{ID: 1, Type: domain.BatchTypeRecurringTeacher, SpaceID: ptr(int64(3)), SpaceName: ptr("Cancha 1"), SlotID: &slotID, SlotLabel: &label},
+				{ID: 2, Type: domain.BatchTypeMaintenance, SpaceID: ptr(int64(4)), SpaceName: ptr("Quincho")},
 			}, nil
 		},
 	}

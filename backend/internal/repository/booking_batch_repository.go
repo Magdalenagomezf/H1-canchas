@@ -15,6 +15,11 @@ type bookingBatchRepo struct {
 	db *sqlx.DB
 }
 
+// batchColumns are the columns of domain.BookingBatch. TIME columns go as text
+// because the driver would turn them into a full date.
+const batchColumns = `id, type, space_id, slot_id, weekday, start_date, end_date, reason, created_by, status, created_at,
+		space_type, start_time::text AS start_time, end_time::text AS end_time, all_spaces`
+
 func NewBookingBatchRepository(db *sqlx.DB) *bookingBatchRepo {
 	return &bookingBatchRepo{db: db}
 }
@@ -44,7 +49,7 @@ func (r *bookingBatchRepo) Create(ctx context.Context, b *domain.BookingBatch) (
 // GetByID busca un batch por ID. Si no existe, devuelve nil, nil.
 func (r *bookingBatchRepo) GetByID(ctx context.Context, id int64) (*domain.BookingBatch, error) {
 	query := `
-		SELECT id, type, space_id, slot_id, weekday, start_date, end_date, reason, created_by, status, created_at
+		SELECT `+batchColumns+`
 		FROM booking_batches
 		WHERE id = $1`
 
@@ -63,7 +68,7 @@ func (r *bookingBatchRepo) GetByID(ctx context.Context, id int64) (*domain.Booki
 // más recientes primero.
 func (r *bookingBatchRepo) GetAll(ctx context.Context, batchType *string) ([]domain.BookingBatch, error) {
 	query := `
-		SELECT id, type, space_id, slot_id, weekday, start_date, end_date, reason, created_by, status, created_at
+		SELECT `+batchColumns+`
 		FROM booking_batches`
 
 	args := []any{}
@@ -87,10 +92,11 @@ func (r *bookingBatchRepo) GetAllDetailed(ctx context.Context, batchType *string
 		SELECT
 			bb.id, bb.type, bb.weekday, bb.start_date, bb.end_date,
 			bb.reason, bb.status, bb.created_at,
-			s.id AS space_id, s.name AS space_name, s.type AS space_type,
+			s.id AS space_id, s.name AS space_name, COALESCE(s.type, bb.space_type) AS space_type,
+			bb.start_time::text AS start_time, bb.end_time::text AS end_time, bb.all_spaces,
 			bb.slot_id, sl.label AS slot_label
 		FROM booking_batches bb
-		JOIN spaces s            ON s.id  = bb.space_id
+		LEFT JOIN spaces s       ON s.id  = bb.space_id
 		LEFT JOIN space_slots sl ON sl.id = bb.slot_id`
 
 	args := []any{}

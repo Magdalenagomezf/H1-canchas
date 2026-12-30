@@ -17,9 +17,14 @@ type BookingBatchDetail struct {
 	Status    string    `db:"status"`
 	CreatedAt time.Time `db:"created_at"`
 
-	SpaceID   int64  `db:"space_id"`
-	SpaceName string `db:"space_name"`
-	SpaceType string `db:"space_type"`
+	// SpaceID and SpaceName are nil when the batch targets a type of space;
+	// SpaceType is always set.
+	SpaceID   *int64  `db:"space_id"`
+	SpaceName *string `db:"space_name"`
+	SpaceType string  `db:"space_type"`
+	StartTime *string `db:"start_time"` // only batches by type
+	EndTime   *string `db:"end_time"`
+	AllSpaces bool    `db:"all_spaces"`
 
 	SlotID    *int64  `db:"slot_id"`
 	SlotLabel *string `db:"slot_label"`

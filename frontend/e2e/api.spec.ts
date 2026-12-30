@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import {
-  apiAs, argDay, cleanupSpace, createSpace, loginAs, loginAsAdmin, registerCustomer, TEST_PASSWORD, uniquePhone,
+  addExclusiveTime, apiAs, argDay, cleanupSpace, createSpace, loginAs, loginAsAdmin, registerCustomer, TEST_PASSWORD, uniquePhone,
   type TestSpace,
 } from './helpers';
 
@@ -187,6 +187,98 @@ test('a booked slot becomes unavailable and a second booking gets 409', async ()
 
   await firstApi.dispose();
   await secondApi.dispose();
+});
+
+interface TypeDay {
+  price_per_slot: number;
+  slots: { label: string; start_time: string; end_time: string; available: boolean }[];
+}
+
+async function typeSlot(api: APIRequestContext, target: { space_type: string; start_time: string }) {
+  const res = await api.get(`/availability?type=${target.space_type}&date=${tomorrow}`);
+  expect(res.status()).toBe(200);
+  const day: TypeDay = await res.json();
+  return { day, slot: day.slots.find((s) => s.start_time === target.start_time) };
+}
+
+test('booking by type assigns a space and never tells how many are left', async () => {
+  const target = await addExclusiveTime(admin, space);
+  const anon = await apiAs();
+  const first = await registerCustomer('API Tipo Uno');
+  const second = await registerCustomer('API Tipo Dos');
+  const firstApi = await loginAs(first.phone, first.password);
+  const secondApi = await loginAs(second.phone, second.password);
+
+  const before = await typeSlot(anon, target);
+  expect(before.slot?.available).toBe(true);
+  expect(Object.keys(before.day).sort()).toEqual(['date', 'price_per_slot', 'slots', 'space_type']);
+  expect(Object.keys(before.slot!).sort()).toEqual(['available', 'end_time', 'label', 'start_time']);
+
+  const booking = { ...target, booking_date: tomorrow };
+  expect((await anon.post('/bookings', { data: booking })).status()).toBe(401);
+  const created = await firstApi.post('/bookings', { data: booking });
+  expect(created.status()).toBe(201);
+  expect(await created.json()).toMatchObject({
+    status: 'pending',
+    total_price: before.day.price_per_slot,
+    space: { id: space.id, type: 'cancha_padel' },
+  });
+
+  expect((await typeSlot(anon, target)).slot?.available).toBe(false);
+  expect((await secondApi.post('/bookings', { data: booking })).status()).toBe(409);
+
+  expect((await secondApi.post('/bookings', { data: { ...booking, space_id: space.id } })).status()).toBe(400);
+  expect((await secondApi.post('/bookings', { data: { ...booking, start_time: '02:59' } })).status()).toBe(400);
+  expect((await anon.get(`/availability?type=tenis&date=${tomorrow}`)).status()).toBe(400);
+  expect((await anon.get('/availability?type=cancha_padel')).status()).toBe(400);
+
+  await anon.dispose();
+  await firstApi.dispose();
+  await secondApi.dispose();
+});
+
+test('staff book, repeat and block by type of space', async () => {
+  const target = await addExclusiveTime(admin, space);
+  const customer = { customer_name: 'API Tipo Staff', customer_phone: uniquePhone() };
+  const days = { start_date: tomorrow, end_date: tomorrow };
+  const weekday = new Date(`${tomorrow}T00:00:00Z`).getUTCDay();
+
+  const manual = await admin.post('/bookings/manual', { data: { ...target, ...customer, booking_date: tomorrow } });
+  expect(manual.status()).toBe(201);
+  const { id: manualId } = await manual.json();
+
+  // The only space at that time is taken: the block says so.
+  const blockAll = { ...target, ...days, scope: 'all', reason: 'E2E bloqueo' };
+  const skipped = await admin.post('/bookings/block', { data: blockAll });
+  expect(skipped.status()).toBe(201);
+  expect(await skipped.json()).toMatchObject({ created_dates: [], skipped_dates: [tomorrow] });
+  expect((await admin.patch(`/bookings/${manualId}/cancel`)).status()).toBe(200);
+
+  for (const [path, data] of [
+    ['/bookings/recurring', { ...target, ...customer, ...days, weekday, note: 'E2E turno fijo' }],
+    ['/bookings/block', { ...blockAll, scope: 'one' }],
+    ['/bookings/block', blockAll],
+  ] as const) {
+    const res = await admin.post(path, { data });
+    expect(res.status()).toBe(201);
+    const { batch, created_dates } = await res.json();
+    expect(created_dates).toEqual([tomorrow]);
+    expect((await typeSlot(admin, target)).slot?.available).toBe(false);
+
+    const batches: { id: number }[] = await (await admin.get('/bookings/batches')).json();
+    expect(batches.find((b) => b.id === batch.id)).toMatchObject({
+      by_type: true,
+      space: { type: 'cancha_padel' },
+      start_time: target.start_time,
+      all_spaces: 'scope' in data && data.scope === 'all',
+    });
+
+    expect((await admin.patch(`/bookings/batches/${batch.id}/cancel`)).status()).toBe(200);
+    expect((await typeSlot(admin, target)).slot?.available).toBe(true);
+  }
+
+  const noScope = { ...target, ...days, reason: 'E2E bloqueo' };
+  expect((await admin.post('/bookings/block', { data: noScope })).status()).toBe(400);
 });
 
 test("a customer cannot see another customer's booking, staff can", async () => {

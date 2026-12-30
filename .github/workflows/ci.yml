@@ -183,7 +183,8 @@ jobs:
                  VALUES ('E2E lookalike', 'cancha_padel', 'Cargada a mano', 1)"
           count_test_data() {
             db -c "SELECT (SELECT count(*) FROM spaces WHERE description = 'Creado por los tests E2E')
-                        + (SELECT count(*) FROM users WHERE role = 'customer' AND email LIKE 'e2e-%@example.com')"
+                        + (SELECT count(*) FROM users WHERE role = 'customer' AND email LIKE 'e2e-%@example.com')
+                        + (SELECT count(*) FROM booking_batches WHERE reason LIKE 'E2E %')"
           }
           before="$(count_test_data)"
           echo "test rows before: $before"

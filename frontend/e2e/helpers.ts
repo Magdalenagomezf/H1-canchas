@@ -80,6 +80,18 @@ export async function createSpace(admin: APIRequestContext): Promise<TestSpace> 
   return { id: space.id, name, slotLabel };
 }
 
+/**
+ * Adds a slot at a time no other space has, and returns it as the API takes it
+ * when booking by type. The system assigns any space of the type, so only an
+ * exclusive time keeps a test inside its own space (they also run against QA).
+ */
+export async function addExclusiveTime(admin: APIRequestContext, space: TestSpace) {
+  const two = (n: number) => String(Math.floor(Math.random() * n)).padStart(2, '0');
+  const time = { start_time: `03:${two(60)}:${two(60)}`, end_time: '04:00:00' };
+  await ok(await admin.post(`/spaces/${space.id}/slots`, { data: { label: `E2E hora ${uniqueTag()}`, ...time } }));
+  return { space_type: 'cancha_padel', ...time };
+}
+
 interface AdminBooking {
   id: number;
   status: string;

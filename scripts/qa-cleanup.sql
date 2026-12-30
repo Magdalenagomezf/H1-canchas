@@ -11,6 +11,8 @@
 --   * spaces named 'E2E <tag>' with the description 'Creado por los tests E2E'
 --     (helpers.ts createSpace), and everything hanging from them: slots,
 --     batches, bookings, their payments and their cash close corrections;
+--   * batches by type of space (no space_id) whose reason starts with 'E2E '
+--     (api.spec.ts) and that have no bookings left in spaces that are kept;
 --   * customers with an e2e-...@example.com email (helpers.ts registerCustomer
 --     and the signup E2E) that have no bookings left.
 -- Cash closes are never deleted: the tests never close a real day. A close of
@@ -42,6 +44,11 @@ DELETE FROM cash_close_corrections WHERE booking_id IN (SELECT id FROM test_book
 DELETE FROM payments WHERE booking_id IN (SELECT id FROM test_bookings);
 DELETE FROM bookings WHERE id IN (SELECT id FROM test_bookings);
 DELETE FROM booking_batches WHERE space_id IN (SELECT id FROM test_spaces);
+DELETE FROM booking_batches bb
+  WHERE bb.space_id IS NULL
+    AND bb.reason LIKE 'E2E %'
+    AND bb.created_at < CURRENT_TIMESTAMP - make_interval(mins => :min_age_minutes)
+    AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.batch_id = bb.id);
 DELETE FROM space_slots WHERE space_id IN (SELECT id FROM test_spaces);
 DELETE FROM spaces WHERE id IN (SELECT id FROM test_spaces);
 

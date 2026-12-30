@@ -37,6 +37,11 @@ type mockBookingRepo struct {
 	getByIDWithDetailsFn    func(ctx context.Context, id int64) (*domain.BookingDetail, error)
 	expirePendingBookingsFn func(ctx context.Context, spaceID, slotID int64, date time.Time) (int64, error)
 	callLog                 []string
+
+	// by type of space, methods in booking_by_type_test.go
+	getTypePriceFn      func(ctx context.Context, spaceType string, startTime, endTime *string) (*float64, error)
+	createInFreeSpaceFn func(ctx context.Context, b *domain.Booking, slot domain.TypeSlot) (bool, error)
+	typeSlots           []domain.TypeSlotAvailability
 }
 
 func (m *mockBookingRepo) BeginTx(ctx context.Context) (database.Tx, error) {

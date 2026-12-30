@@ -5,10 +5,10 @@ import type { SceneType } from '@/components/scene/sceneTypes';
  * Anything marked TODO must be confirmed / filled by the client.
  */
 
-// TODO: drop the two architecture photos into frontend/public/images/
 export const IMAGES = {
   /** In place of the 3D club, when it cannot be drawn. */
   hero: '/images/lugar-3.jpeg',
+  // TODO: this photo is missing in frontend/public/images/
   complex: '/images/locales.jpg',
 } as const;
 

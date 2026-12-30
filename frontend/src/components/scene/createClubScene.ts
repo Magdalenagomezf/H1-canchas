@@ -9,7 +9,7 @@ import { createGround, createLine, floorGrain, lineMaterial } from './floor';
 import { MODELS, type Model } from './models';
 import { Parts, solid } from './parts';
 import type { SceneType } from './sceneTypes';
-import { createStage, orbit, type StageOptions } from './stage';
+import { createStage, orbit, PHONE_WIDTH, type StageOptions } from './stage';
 
 const NIGHT = 0x04060c;
 /** Half the angle of the camera. */
@@ -41,7 +41,7 @@ const COURTS = boundsOf(zonesOf('cancha_padel'));
 const [QUINCHO] = zonesOf('quincho');
 
 function viewOf(chosen: SceneType | null, width: number, height: number): View {
-  const isPhone = width <= 800;
+  const isPhone = width < PHONE_WIDTH;
   const ratio = width / height;
   if (chosen === 'cancha_padel') {
     const [angle, up] = [0.3, isPhone ? 0.95 : 0.72];

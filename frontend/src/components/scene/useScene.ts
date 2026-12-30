@@ -39,6 +39,8 @@ export function useScene<Scene extends { dispose: () => void }>(
       scene.current?.dispose();
       scene.current = null;
       if (context) closeGraphics(context);
+      // The next scene, if any, has to be told what is chosen once it is ready
+      setStatus((current) => (current === 'ready' ? 'loading' : current));
     };
   }, [load, still, wantsScene]);
 

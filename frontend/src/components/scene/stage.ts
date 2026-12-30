@@ -35,6 +35,9 @@ export interface Play {
   getLighter?: () => void;
 }
 
+/** Narrower than this it is a phone. */
+export const PHONE_WIDTH = 800;
+
 const MAX_STEP = 0.04;
 /** Slower than this on average and the scene gets lighter. */
 const SLOW_FRAME_SECONDS = 0.04;
@@ -45,7 +48,7 @@ const TAP_PIXELS = 6;
 
 /** Canvas, camera, frames and gestures: what every 3D scene of the club needs. */
 export function createStage({ host, canvas, context, still, onReady, onLost }: StageOptions) {
-  const isPhone = window.innerWidth < 800;
+  const isPhone = window.innerWidth < PHONE_WIDTH;
   const renderer = new WebGLRenderer({ canvas, context });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, isPhone ? 1.5 : 2));
   renderer.shadowMap.enabled = true;
@@ -91,6 +94,7 @@ export function createStage({ host, canvas, context, still, onReady, onLost }: S
     measured = measuredSeconds = 0;
   };
   const step = (dt: number) => {
+    if (!host.clientWidth || !host.clientHeight) return; // hidden: there is nothing to frame
     seconds = still ? Infinity : seconds + dt;
     const ease = (speed: number) => (still ? 1 : 1 - Math.exp(-dt * speed));
     sway.lerp(mouse, ease(3.6));
@@ -217,8 +221,6 @@ export function createStage({ host, canvas, context, still, onReady, onLost }: S
     },
   };
 }
-
-export type Stage = ReturnType<typeof createStage>;
 
 /** Puts the camera around a point: its angle, how high it looks from and how far it is. */
 export function orbit(camera: PerspectiveCamera, target: Vector3, angle: number, up: number, distance: number) {

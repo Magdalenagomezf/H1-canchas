@@ -6,11 +6,11 @@ import { createLights } from './lights';
 import { MODELS } from './models';
 import { solid } from './parts';
 import type { SceneType } from './sceneTypes';
-import { createStage, orbit, type StageOptions } from './stage';
+import { createStage, orbit, PHONE_WIDTH, type StageOptions } from './stage';
 
 const CAMERA = { angle: 0.72, up: 0.5, target: new Vector3(0, 0.6, 0) };
 /** The space goes a little up, to leave room for the title. More on a phone, where the title is closer. */
-const shiftOf = (width: number) => (width < 800 ? 0.1 : 0.05);
+const shiftOf = (width: number) => (width < PHONE_WIDTH ? 0.1 : 0.05);
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));

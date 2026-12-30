@@ -7,11 +7,15 @@ import { cancelBooking, createBooking } from '@/api/bookings';
 import { useAuth } from '@/hooks/useAuth';
 import { argMinutesOf, isSlotPast, toArgISO } from '@/lib/dates';
 import { firstDay, restoreSelection, type PendingBooking } from '@/lib/schedule';
+import { retryWhileWakingUp, wakeUpDelay } from '@/lib/wakeUp';
 import type { ProfileLocationState } from '@/pages/ProfilePage';
 import type { BookingDetail, SpaceType, TypeSlot } from '@/types';
 
 /** Online bookings are taken up to this many days ahead, today included. */
 export const DAYS_AHEAD = 14;
+
+/** Waiting longer than this, the screen says so: the server may be waking up. */
+const SLOW_AFTER_MS = 4_000;
 
 type Time = Pick<TypeSlot, 'start_time' | 'end_time'>;
 
@@ -47,6 +51,8 @@ export function useSchedule(type: SpaceType) {
   const availability = (date: string) => ({
     queryKey: ['availability', type, date],
     queryFn: () => getAvailability(type, date),
+    retry: retryWhileWakingUp,
+    retryDelay: wakeUpDelay,
   });
   const todayQuery = useQuery({ ...availability(today), enabled: pickedDay === null });
   const day = pickedDay ?? firstDay(todayQuery.data?.slots ?? [], today, nowMinutes);
@@ -58,6 +64,18 @@ export function useSchedule(type: SpaceType) {
     placeholderData: keepPreviousData,
   });
   const failed = dayQuery.isError || (pickedDay === null && todayQuery.isError);
+
+  const isLoading = !failed && !dayQuery.data;
+  const waiting = isLoading || dayQuery.isPlaceholderData;
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setTimeout(() => setIsSlow(true), SLOW_AFTER_MS);
+    return () => {
+      clearTimeout(id);
+      setIsSlow(false);
+    };
+  }, [waiting]);
 
   const isPast = (slot: TypeSlot) => isSlotPast(slot.start_time, day, today, nowMinutes);
   const slots = dayQuery.data?.slots ?? [];
@@ -113,7 +131,8 @@ export function useSchedule(type: SpaceType) {
     },
     slots,
     price: dayQuery.data?.price_per_slot ?? null,
-    isLoading: !failed && !dayQuery.data,
+    isLoading,
+    isSlow,
     /** The times shown are still those of the day before: they cannot be chosen yet. */
     isChangingDay: dayQuery.isPlaceholderData,
     failed,

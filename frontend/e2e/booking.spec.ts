@@ -122,3 +122,16 @@ test('changing the day keeps the times in place while the new ones load', async 
   await expect(timeButton(page)).toBeEnabled();
   expect(await days.boundingBox()).toEqual(before);
 });
+
+test('while the server wakes up the page keeps trying and says it is loading', async ({ page }) => {
+  let failures = 0;
+  await page.route('**/availability?*', (route) => (failures++ < 3 ? route.abort() : route.continue()));
+  await page.goto('/canchas/padel');
+
+  await expect(page.getByText('Estamos cargando los horarios.')).toBeVisible();
+  await expect(page.getByText('No pudimos cargar los horarios.')).toBeHidden();
+
+  await page.getByRole('group', { name: 'Seleccioná el día' }).getByRole('button').nth(1).click({ timeout: 15_000 });
+  await expect(timeButton(page)).toBeEnabled({ timeout: 15_000 });
+  await expect(page.getByText('Estamos cargando los horarios.')).toBeHidden();
+});

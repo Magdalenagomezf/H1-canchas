@@ -1,5 +1,4 @@
 import { Navigate, useParams } from 'react-router-dom';
-import { SPACE_IMAGES } from '@/components/spaceMeta';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
 import { LandingFooter } from '@/components/landing/LandingFooter';
 import { LandingNav } from '@/components/landing/LandingNav';
@@ -10,6 +9,7 @@ import { ReserveBar } from '@/components/schedule/ReserveBar';
 import { TimePicker } from '@/components/schedule/TimePicker';
 import { TypeSwitch } from '@/components/schedule/TypeSwitch';
 import { useSchedule } from '@/components/schedule/useSchedule';
+import { SpaceScene } from '@/components/scene/SpaceScene';
 import { typeOfSlug } from '@/lib/schedule';
 import type { SpaceType } from '@/types';
 
@@ -38,11 +38,13 @@ function TypeSchedule({ type }: { type: SpaceType }) {
   return (
     <main className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,clamp(500px,44vw,680px))]">
       <div className="relative h-[40svh] min-h-[270px] lg:sticky lg:top-0 lg:h-[100svh]">
-        <img src={SPACE_IMAGES[type][0]} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-black/60" />
-        <div className="absolute inset-x-0 bottom-0 px-6 pb-3 md:px-10 lg:px-16 lg:pb-10">
+        <SpaceScene type={type} startTime={(schedule.held ?? schedule.chosen)?.start_time ?? null} />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/60" />
+        {/* The scene melts into the panel instead of ending in a line */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-1/5 bg-gradient-to-l from-black to-transparent max-lg:hidden" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-3 md:px-10 lg:px-16 lg:pb-10">
           <h1 className={PAGE_TITLE}>{SPACE_TYPE_LABEL[type]}</h1>
-          <TypeSwitch current={type} className="mt-2 lg:mt-5" />
+          <TypeSwitch current={type} className="pointer-events-auto mt-2 w-fit lg:mt-5" />
         </div>
       </div>
       <section

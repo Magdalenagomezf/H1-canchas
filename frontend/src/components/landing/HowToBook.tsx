@@ -48,7 +48,7 @@ export function HowToBook() {
   return (
     <section aria-label="Cómo reservar" className={cn('bg-black text-white', SECTION_Y)}>
       <div className={CONTAINER}>
-        <SectionLabel number="04" label="Cómo reservar" />
+        <SectionLabel number="03" label="Cómo reservar" />
 
         <div ref={courtRef} className="relative mt-14 md:mt-24">
           {/* One continuous line joining the steps: horizontal on desktop, vertical on mobile */}

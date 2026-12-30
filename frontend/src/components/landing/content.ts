@@ -1,18 +1,24 @@
+import type { SceneType } from '@/components/scene/sceneTypes';
+
 /**
  * All editable landing copy and placeholders live here.
  * Anything marked TODO must be confirmed / filled by the client.
  */
 
-// TODO: drop the two architecture photos into frontend/public/images/
 export const IMAGES = {
-  hero: '/images/fachada-noche.jpg',
+  /** In place of the 3D club, when it cannot be drawn. */
+  hero: '/images/lugar-3.jpeg',
+  // TODO: this photo is missing in frontend/public/images/
   complex: '/images/locales.jpg',
 } as const;
 
-export const HERO_TITLE = ['Espacio', 'deportivo', 'H1'];
+export const HERO_TITLE = 'Reservá tu turno';
 
-export const HERO_SUBLINE = 'Pádel, fútbol, padbol, beach vóley y quinchos en Fray Mamerto Esquiú, Catamarca.';
-export const HERO_HOURS = 'Abierto todos los días, de 12 a 24';
+/** Only what is already built. */
+export const HERO_OPTIONS: { type: SceneType; label: string; note?: string }[] = [
+  { type: 'cancha_padel', label: 'Pádel' },
+  { type: 'quincho', label: 'Quinchos', note: 'Con asador' },
+];
 
 // Section 01 slideshow, rotated every PLACE_SLIDE_MS
 export const PLACE_IMAGES = [

@@ -12,7 +12,8 @@ async function allowSlowGraphics(page: Page) {
   });
 }
 
-test('the space is drawn in 3D and starts over when going to another address', async ({ page }) => {
+test('the club and each space are drawn in 3D, one scene at a time', async ({ page }) => {
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -22,8 +23,13 @@ test('the space is drawn in 3D and starts over when going to another address', a
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await allowSlowGraphics(page);
 
-  await page.goto('/canchas/padel');
+  await page.goto('/');
   await expect(page.locator('[data-scene="ready"] canvas')).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'Pádel' }).click();
+  await page.getByRole('link', { name: 'Ver disponibilidad' }).click();
+  await expect(page).toHaveURL(/\/canchas\/padel$/);
+  await expect(page.locator('[data-scene="ready"] canvas')).toHaveCount(1, { timeout: 20_000 });
   await expect(days(page)).toBeVisible();
 
   await page.evaluate(() => {
@@ -35,13 +41,18 @@ test('the space is drawn in 3D and starts over when going to another address', a
   expect(errors.filter((text) => !/GPU stall|software WebGL|KHR_parallel_shader_compile/i.test(text))).toEqual([]);
 });
 
-test('without 3D the photo of the space takes its place', async ({ page }) => {
+test('without 3D a photo takes its place', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
-  await page.goto('/canchas/padel');
-  await expect(page.locator('main img[src="/spaces/padel.jpeg"]')).toBeVisible();
-  await expect(page.locator('[data-scene]')).toHaveCount(0);
+  for (const address of ['/', '/canchas/padel']) {
+    await page.goto(address);
+    const photo = page.locator('main img[alt=""]').first();
+    await expect(photo).toBeVisible();
+    // Visible is not enough: a missing file also takes up its place
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.locator('[data-scene]')).toHaveCount(0);
+  }
   await expect(days(page)).toBeVisible();
 });
 
@@ -53,7 +64,7 @@ test('without a graphics card the photo takes its place, instead of freezing the
 test('if the 3D cannot be downloaded the photo takes its place', async ({ page }) => {
   await allowSlowGraphics(page);
   let asked = false;
-  await page.route('**/createScene*', (route) => {
+  await page.route('**/create*Scene*', (route) => {
     asked = true;
     return route.abort();
   });
@@ -61,4 +72,24 @@ test('if the 3D cannot be downloaded the photo takes its place', async ({ page }
   await expect(page.locator('main img[src="/spaces/padel.jpeg"]')).toBeVisible();
   await expect(days(page)).toBeVisible();
   expect(asked).toBe(true);
+});
+
+test('the home page goes from the club to the times of what is chosen', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Reservá tu turno' })).toBeVisible();
+  const quinchos = page.getByRole('button', { name: 'Quinchos' });
+  const times = page.getByRole('link', { name: 'Ver disponibilidad' });
+  await expect(times).toHaveCount(0);
+
+  await quinchos.click();
+  await expect(quinchos).toHaveAttribute('aria-pressed', 'true');
+  await expect(times).toHaveCount(1);
+
+  await page.keyboard.press('Escape');
+  await expect(quinchos).toHaveAttribute('aria-pressed', 'false');
+  await expect(times).toHaveCount(0);
+
+  await quinchos.click();
+  await times.click();
+  await expect(page).toHaveURL(/\/canchas\/quincho$/);
 });

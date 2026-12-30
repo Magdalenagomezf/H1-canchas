@@ -8,7 +8,7 @@ import type { Schedule } from './useSchedule';
 
 /** What is chosen and its price, next to the button. Stays in sight at the bottom on a phone. */
 export function ReserveBar({ schedule }: { schedule: Schedule }) {
-  const { chosen, day, price, isLoading, reserve, isReserving, reserveError, isAuthenticated } = schedule;
+  const { chosen, day, price, isLoading, isSlow, reserve, isReserving, reserveError, isAuthenticated } = schedule;
   // While loading it keeps its place, so the page does not move when the price arrives.
   if (price === null && !isLoading) return null;
 
@@ -21,7 +21,9 @@ export function ReserveBar({ schedule }: { schedule: Schedule }) {
       )}
       <div className="flex min-h-[54px] items-center justify-between gap-4">
         <p aria-live="polite" className="min-w-0 text-[0.9375rem] leading-snug tabular-nums text-paper md:text-base">
-          {price !== null && (
+          {isSlow ? (
+            'Estamos cargando los horarios. Puede tardar un minuto.'
+          ) : price !== null && (
             <>
               <span className="block font-semibold md:text-xl md:leading-tight">
                 {chosen ? longDay(day) : `$${formatPrice(price)} el turno`}

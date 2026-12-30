@@ -4,11 +4,17 @@ import { getSpaces } from '@/api/spaces';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
 import { slugOfType, typesOf } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
+import { retryWhileWakingUp, wakeUpDelay } from '@/lib/wakeUp';
 import type { SpaceType } from '@/types';
 
 /** Goes from one type of space to another. Only the types the club has; hidden with just one. */
 export function TypeSwitch({ current, className }: { current: SpaceType; className?: string }) {
-  const { data: spaces, isLoading } = useQuery({ queryKey: ['spaces'], queryFn: getSpaces });
+  const { data: spaces, isLoading } = useQuery({
+    queryKey: ['spaces'],
+    queryFn: getSpaces,
+    retry: retryWhileWakingUp,
+    retryDelay: wakeUpDelay,
+  });
   // Keeps its place while loading, so the title above does not move
   if (isLoading) return <div className={cn('h-11', className)} />;
   const types = typesOf(spaces);

@@ -1,0 +1,16 @@
+/* Base común de las alternativas de cancha viva */
+#hero{position:relative;height:100svh;min-height:600px;overflow:hidden;background:#04060c}
+#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;display:block}
+.nav{pointer-events:none}.nav>*{pointer-events:auto}
+.capa{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.capa button{position:absolute;left:0;top:0;pointer-events:auto;white-space:nowrap}
+.titulo{font-weight:600;font-stretch:125%;letter-spacing:-.045em;line-height:.88;white-space:nowrap}
+.titulo span{display:inline-block;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .28s}
+.titulo.sale span{transform:translateY(38%);opacity:0}
+.deps button{min-height:44px;font-size:18px;color:var(--gris);transition:color .2s}
+.deps button:hover{color:#fff}.deps [aria-pressed=true]{color:#fff;font-weight:600}
+.sigue{min-height:88svh;display:grid;align-items:end;padding:120px var(--borde) 60px;background:linear-gradient(rgba(0,0,0,.15) 40%,rgba(0,0,0,.88)),url(img/lugar3.jpg) center/cover}
+.sigue div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 60px;align-items:end}.sigue p{font-size:18px;max-width:46ch}
+@media(max-width:800px){.sigue div{grid-template-columns:minmax(0,1fr)}
+ .deps{display:flex;overflow-x:auto;gap:20px;scrollbar-width:none}.deps::-webkit-scrollbar{display:none}.deps button{flex:none;font-size:16px}.deps [aria-pressed=true]{box-shadow:inset 0 -3px #fff}}
+#hero.sin3d{background:linear-gradient(rgba(3,6,14,.35),rgba(3,6,14,.35)),var(--foto) center/cover}#hero.sin3d canvas{display:none}

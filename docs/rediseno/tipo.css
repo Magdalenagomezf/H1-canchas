@@ -1,0 +1,23 @@
+/* Tipografía de Club H1: Outfit en títulos y subtítulos, Manrope en todo lo demás */
+*,*::before,*::after{font-stretch:100%!important}
+body,dialog{font-family:Manrope,Arial,sans-serif;font-variant-numeric:tabular-nums}
+/* Títulos: Outfit Light, nunca por debajo de 28px */
+h1,main h2,.titulo,#sel .n b{font-family:Outfit,Manrope,sans-serif!important;font-weight:300!important;letter-spacing:-.02em!important}
+#nombre{font-size:clamp(44px,5.6vw,104px);line-height:1}
+main h2{font-size:clamp(28px,3.4vw,40px);line-height:1.15;letter-spacing:-.01em!important}
+#sel .n b{font-size:clamp(30px,3vw,46px);line-height:1.05}
+.quien h1{font-size:clamp(44px,5.6vw,92px);line-height:1}
+/* Subtítulos: Outfit Regular, 20 a 24px */
+main #panel h2,#paneles h3,#como li h3,.galeria li b,dialog h3{font-family:Outfit,Manrope,sans-serif!important;font-weight:400!important;letter-spacing:0!important;line-height:1.25}
+main #panel h2,#como li h3,dialog h3{font-size:24px}.galeria li b{font-size:20px}
+/* Texto, botones y ayudas */
+.lead,#paneles p,#como li p,.galeria li,details p,.quien p{font-size:16px;line-height:1.55}
+summary{font-size:18px;font-weight:500}
+.fa #sel .v{font-size:18px;font-weight:600;letter-spacing:0}
+#sel .n span{font-size:16px}
+/* Horarios y precio */
+#turnos button{font-size:16px;font-weight:500}#turnos button:disabled{font-weight:400}#turnos [aria-pressed=true],#fechas [aria-pressed=true] b{font-weight:600}
+#fechas b{font-size:24px}#fechas button{font-size:14px}
+#cuando{font-size:16px}#cuando b{font-size:20px;font-weight:600}
+@media(max-width:900px){.quien h1{font-size:min(13vw,60px)}#fechas b{font-size:22px}#turnos button{font-size:15px}#cuando{font-size:15px}#cuando b{font-size:16px}}
+@media(max-width:800px){#nombre{font-size:min(12.6vw,56px)}#sel .n b{font-size:30px}}

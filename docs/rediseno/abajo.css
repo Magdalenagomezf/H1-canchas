@@ -1,0 +1,40 @@
+/* La portada al bajar: paseo, cómo reservar y preguntas.
+   Retoma las secciones de la web actual con la letra y los colores nuevos */
+main section{padding:clamp(76px,10vw,150px) var(--borde)}
+
+/* Lo que aparece al llegar */
+.sube{opacity:0;transform:translateY(22px);transition:opacity .7s ease-out,transform .7s cubic-bezier(.22,1,.36,1)}.ver .sube{opacity:1;transform:none}
+
+/* Paseo H1: la única sección clara */
+#paseo{background:#fff;color:#05070d}
+.lugar{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px clamp(28px,5vw,80px);align-items:center}
+.lugar p{font:300 clamp(28px,3.3vw,50px)/1.14 Outfit,Manrope,sans-serif;letter-spacing:-.015em;text-wrap:balance;margin-top:18px}
+#paseo h2{font-size:clamp(24px,2.1vw,30px);font-weight:400!important;letter-spacing:0!important;color:var(--marino)}
+.marco{position:relative;overflow:hidden;aspect-ratio:16/10;background:#dfe3ec;clip-path:inset(100% 0 0);transition:clip-path .8s cubic-bezier(.22,1,.36,1)}.ver .marco{clip-path:inset(0)}
+.marco img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:translateX(100%);transition:transform .9s cubic-bezier(.65,0,.2,1)}
+.marco img:first-child{transform:none}
+/* Lo que tiene el club, en una fila pegada a las fotos */
+.tiene{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:14px 28px;margin-top:clamp(24px,2.4vw,36px);font:400 clamp(19px,1.75vw,26px)/1.25 Outfit,Manrope,sans-serif}
+
+/* Cómo reservar: números grandes unidos por una línea que se dibuja */
+#como ol{list-style:none;margin:clamp(40px,5vw,72px) 0 0;padding:clamp(34px,4vw,56px) 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px clamp(24px,4vw,64px);position:relative}
+#como ol::before{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:#fff;box-shadow:0 0 10px 1px #7f9cf0,0 0 34px 5px rgba(63,102,212,.6);transform:scaleX(0);transform-origin:0 0;transition:transform 1.2s cubic-bezier(.22,1,.36,1) .15s}
+#como.ver ol::before{transform:none}
+#como li>b{display:block;font:300 clamp(60px,7.4vw,112px)/.9 Outfit,Manrope,sans-serif;letter-spacing:-.03em}#como li>b i{font-style:normal;color:var(--barra)}
+#como li h3{margin-top:24px}#como li p{color:var(--gris);margin-top:8px;max-width:32ch}
+#como li:nth-child(2){transition-delay:.12s}#como li:nth-child(3){transition-delay:.24s}
+
+/* Preguntas */
+#dudas{padding-top:0}
+#dudas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px 60px}
+details{border-top:1px solid #2b3244}details:last-child{border-bottom:1px solid #2b3244}
+summary{list-style:none;cursor:pointer;padding:20px 40px 20px 0;position:relative}summary::-webkit-details-marker{display:none}
+summary::before,summary::after{content:"";position:absolute;right:6px;top:50%;width:18px;height:2px;background:#fff;transition:transform .3s}summary::after{transform:rotate(90deg)}[open]>summary::after{transform:none}
+details p{color:var(--gris);padding:0 40px 24px 0;max-width:60ch}
+
+@media(max-width:800px){
+ .lugar,#dudas{grid-template-columns:minmax(0,1fr)}
+ .tiene{gap:12px;font-size:clamp(12.5px,3.8vw,19px)}.tiene li{min-width:min-content}
+ /* Los tres pasos siguen uno al lado del otro, más chicos */
+ #como ol{gap:12px;padding-top:26px}#como li>b{font-size:44px}#como li h3{font-size:16px!important;line-height:1.25;margin-top:16px}#como li p{font-size:13px;line-height:1.45}
+}

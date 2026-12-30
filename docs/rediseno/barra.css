@@ -1,0 +1,25 @@
+/* Piezas de la web actual con los colores nuevos: menú fijo, botones y pie */
+/* Menú: transparente sobre el 3D, negro al bajar */
+.nav{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px var(--borde);transition:background .5s,padding .35s cubic-bezier(.2,.8,.2,1)}
+.nav img{width:83px;height:44px;display:block;transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
+.nav.baja{background:#000;padding-block:11px;pointer-events:auto}.nav.baja img{width:68px;height:36px}
+.nav div{display:flex;gap:clamp(18px,2.6vw,38px);align-items:center}
+.nav a:not(.cta):not([data-logo]){text-decoration:none;font-size:15px;font-weight:500;padding:12px 0;color:#d5dbe8;transition:color .3s}.nav a:not(.cta):hover{color:#fff}
+.nav .cta{min-height:44px;padding:0 24px;font-size:15px}
+
+/* Botón: azul sobrio que se ilumina, con la flecha que avanza */
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:54px;padding:0 28px;background:#2B3F6B;color:#fff;font-weight:600;font-size:16px;text-decoration:none;transition:filter .3s,background .3s,color .3s}
+.cta:hover{filter:brightness(1.28)}.cta:active{filter:brightness(.92)}
+.cta:disabled{background:#171b26;color:#8d97ad;filter:none}
+.fl{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;transition:transform .3s}
+:is(a,button):hover>.fl{transform:translateX(5px)}:is(a,button):hover>.fl.sale{transform:translate(3px,-3px)}.cta:disabled .fl{display:none}
+/* Texto con una línea que crece desde la izquierda */
+.linea{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 calc(100% - 9px)/0 1px no-repeat,linear-gradient(#5a6480,#5a6480) 0 calc(100% - 9px)/100% 1px no-repeat;transition:background-size .45s cubic-bezier(.2,.8,.2,1)}.linea:hover{background-size:100% 1px,100% 1px}
+
+/* Pie: el logo encendido, dónde y cuándo, y dos acciones */
+.pie{background:#000;padding:clamp(24px,3vw,48px) var(--borde) 30px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:40px clamp(40px,8vw,140px)}
+.pie>img{display:block;width:clamp(230px,23vw,330px);height:auto;margin-left:-26px}
+.pie p{font:300 clamp(24px,2.5vw,38px)/1.25 Outfit,Manrope,sans-serif;letter-spacing:-.01em}.pie p span{color:var(--gris)}
+.pie .acciones{display:flex;flex-wrap:wrap;align-items:center;gap:14px 32px;margin-top:clamp(24px,2.4vw,36px)}
+.pie .nota{grid-column:1/-1;font:400 14px/1.5 Manrope,Arial,sans-serif;letter-spacing:0;color:#79839b;margin-top:clamp(20px,4vw,60px)}
+@media(max-width:700px){.nav .txt{display:none}.pie{grid-template-columns:minmax(0,1fr)}.pie>img{width:220px;margin-left:-22px}}

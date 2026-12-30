@@ -65,7 +65,7 @@ Hasta el paso 5 se podía reservar un `space_id` con un `slot_id`; ahora la API 
 4. **Pantalla de horarios**, con la interfaz rediseñada y sin 3D todavía (foto).
 5. **Panel por tipo de espacio:** reservas manuales, turnos fijos, bloqueos y precio. Se deja de mostrar el espacio asignado (también en Mis reservas y en el mail) y se cierra la reserva de un espacio puntual. En dos PR: primero el panel, el precio y lo que se muestra; cuando eso está en producción, se cierra la reserva por espacio, para no cortar un panel que haya quedado abierto.
 6. **Escena 3D** como componente, con su versión sin 3D, sumada a horarios. Está en `frontend/src/components/scene/`: solo pádel y quincho, los otros tipos muestran su foto.
-7. **Portada** club de noche.
+7. **Portada** club de noche. En dos PR: primero el club en 3D con las opciones, después lo que se ve al bajar y la lista de espacios solo para el personal.
 8. **Resto de pantallas:** login, Mis reservas, perfil, pago y panel.
 9. **Limpieza:** paleta verde y componentes de la portada vieja sin uso.
 

@@ -17,7 +17,7 @@ export function Complex() {
 
       <div className="absolute inset-0">
        <div className={cn(CONTAINER, 'flex h-full flex-col justify-between py-12 md:py-16')}>
-        <SectionLabel number="03" label="El complejo" />
+        <SectionLabel number="02" label="El complejo" />
         <FadeIn>
           <ul className={cn(MONO, 'flex flex-wrap gap-x-3 gap-y-2 border-t border-paper/30 pt-6 text-paper')}>
             {COMPLEX_FEATURES.map((feature, i) => (

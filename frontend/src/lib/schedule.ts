@@ -49,3 +49,7 @@ export function restoreSelection(
   if (!pending || pending.date < today || pending.date >= shiftDate(today, days)) return null;
   return pending;
 }
+
+/** The types of space the club has, always in the same order. */
+export const typesOf = (spaces: { type: SpaceType }[] | undefined): SpaceType[] =>
+  (Object.keys(TYPE_SLUG) as SpaceType[]).filter((type) => spaces?.some((s) => s.type === type));

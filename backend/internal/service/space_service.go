@@ -16,7 +16,9 @@ type SpaceRepo interface {
 	GetByID(ctx context.Context, id int64) (*domain.Space, error)
 	GetSlotsBySpaceID(ctx context.Context, spaceID int64) ([]domain.SpaceSlot, error)
 	GetAvailableSlotsForDate(ctx context.Context, spaceID int64, date string) ([]domain.SpaceSlot, error)
-	Update(ctx context.Context, id int64, name string, description *string, pricePerSlot float64) error
+	Update(ctx context.Context, id int64, name string, description *string) error
+	GetTypePrice(ctx context.Context, spaceType string) (*float64, error)
+	SetTypePrice(ctx context.Context, spaceType string, price float64) (bool, error)
 	CreateSlot(ctx context.Context, slot *domain.SpaceSlot) (int64, error)
 	Deactivate(ctx context.Context, id int64) error
 	HasBookings(ctx context.Context, id int64) (bool, error)
@@ -68,7 +70,7 @@ func defaultSlotsFor(spaceType string) []slotTemplate {
 	}
 }
 
-func (s *SpaceService) Create(ctx context.Context, name, spaceType string, description *string, pricePerSlot float64) (int64, error) {
+func (s *SpaceService) Create(ctx context.Context, name, spaceType string, description *string, pricePerSlot *float64) (int64, error) {
 	name = strings.TrimSpace(name)
 	spaceType = strings.TrimSpace(strings.ToLower(spaceType))
 
@@ -89,15 +91,16 @@ func (s *SpaceService) Create(ctx context.Context, name, spaceType string, descr
 		return 0, ErrInvalidSpaceType
 	}
 
-	if pricePerSlot <= 0 {
-		return 0, ErrInvalidSpacePrice
+	price, err := s.priceForSpace(ctx, spaceType, pricePerSlot)
+	if err != nil {
+		return 0, err
 	}
 
 	space := &domain.Space{
 		Name:         name,
 		Type:         spaceType,
 		Description:  description,
-		PricePerSlot: pricePerSlot,
+		PricePerSlot: price,
 	}
 
 	id, err := s.repo.Create(ctx, space)
@@ -214,7 +217,7 @@ func (s *SpaceService) CreateSlot(ctx context.Context, spaceID int64, label stri
 	return id, nil
 }
 
-func (s *SpaceService) Update(ctx context.Context, id int64, name string, description *string, pricePerSlot float64) error {
+func (s *SpaceService) Update(ctx context.Context, id int64, name string, description *string, pricePerSlot *float64) error {
 	if id <= 0 {
 		return ErrInvalidSpaceID
 	}
@@ -232,9 +235,6 @@ func (s *SpaceService) Update(ctx context.Context, id int64, name string, descri
 	if name == "" {
 		return ErrSpaceNameRequired
 	}
-	if pricePerSlot <= 0 {
-		return ErrInvalidSpacePrice
-	}
 
 	space, err := s.repo.GetByID(ctx, id)
 	if err != nil {
@@ -243,8 +243,11 @@ func (s *SpaceService) Update(ctx context.Context, id int64, name string, descri
 	if space == nil || !space.IsActive {
 		return ErrNotFound
 	}
+	if _, err := s.priceForSpace(ctx, space.Type, pricePerSlot); err != nil {
+		return err
+	}
 
-	if err := s.repo.Update(ctx, id, name, description, pricePerSlot); err != nil {
+	if err := s.repo.Update(ctx, id, name, description); err != nil {
 		return fmt.Errorf("SpaceService.Update: %w", err)
 	}
 

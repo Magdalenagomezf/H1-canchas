@@ -14,12 +14,13 @@ import (
 )
 
 type spaceServiceI interface {
-	Create(ctx context.Context, name, spaceType string, description *string, pricePerSlot float64) (int64, error)
+	Create(ctx context.Context, name, spaceType string, description *string, pricePerSlot *float64) (int64, error)
 	GetAll(ctx context.Context) ([]domain.Space, error)
 	GetByID(ctx context.Context, id int64) (*domain.Space, error)
 	GetSlots(ctx context.Context, spaceID int64, date string) ([]domain.SpaceSlot, error)
 	CreateSlot(ctx context.Context, spaceID int64, label string, description *string, startTime, endTime *string) (int64, error)
-	Update(ctx context.Context, id int64, name string, description *string, pricePerSlot float64) error
+	Update(ctx context.Context, id int64, name string, description *string, pricePerSlot *float64) error
+	SetTypePrice(ctx context.Context, spaceType string, price float64) error
 	Deactivate(ctx context.Context, id int64) error
 	HardDelete(ctx context.Context, id int64) error
 }
@@ -52,6 +53,10 @@ func (h *SpaceController) Create(c *gin.Context) {
 			errors.Is(err, service.ErrInvalidSpaceType) ||
 			errors.Is(err, service.ErrInvalidSpacePrice) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if errors.Is(err, service.ErrTypePriceDiffers) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 			return
 		}
 		respondInternalError(c, err)
@@ -192,6 +197,8 @@ func (h *SpaceController) Update(c *gin.Context) {
 			errors.Is(err, service.ErrSpaceNameRequired),
 			errors.Is(err, service.ErrInvalidSpacePrice):
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		case errors.Is(err, service.ErrTypePriceDiffers):
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		case errors.Is(err, service.ErrNotFound):
 			c.JSON(http.StatusNotFound, gin.H{"error": "espacio no encontrado"})
 		default:
@@ -276,5 +283,27 @@ func toSlotResponse(s domain.SpaceSlot) dto.SlotResponse {
 		StartTime:   s.StartTime,
 		EndTime:     s.EndTime,
 		Available:   s.Available,
+	}
+}
+
+// SetTypePrice godoc — PUT /prices/:type
+// One price for all the spaces of a type; bookings already made keep theirs.
+func (h *SpaceController) SetTypePrice(c *gin.Context) {
+	var req dto.SetTypePriceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "datos inválidos: " + err.Error()})
+		return
+	}
+
+	err := h.spaceService.SetTypePrice(c.Request.Context(), c.Param("type"), req.PricePerSlot)
+	switch {
+	case err == nil:
+		c.JSON(http.StatusOK, gin.H{"message": "precio actualizado"})
+	case errors.Is(err, service.ErrInvalidSpaceType), errors.Is(err, service.ErrInvalidSpacePrice):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	case errors.Is(err, service.ErrNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "no hay espacios de ese tipo"})
+	default:
+		respondInternalError(c, err)
 	}
 }

@@ -71,6 +71,7 @@ func confirmedDetail() *domain.BookingDetail {
 		// Sábado 4 de octubre de 2025, como lo escanea Postgres (DATE -> 00:00 UTC).
 		BookingDate:       time.Date(2025, time.October, 4, 0, 0, 0, 0, time.UTC),
 		SpaceName:         "Cancha 1",
+		SpaceType:         domain.SpaceTypePadel,
 		SlotLabel:         "18 a 19",
 		SlotStartTime:     &start,
 		SlotEndTime:       &end,
@@ -106,18 +107,21 @@ func TestNotificationService_SendBookingConfirmation_SendsOnceWithContent(t *tes
 	if m.to != "ana@example.com" {
 		t.Errorf("got recipient %q", m.to)
 	}
-	wantSubject := "Reserva confirmada — Cancha 1, sábado 4 de octubre"
+	wantSubject := "Reserva confirmada — Pádel, sábado 4 de octubre"
 	if m.subject != wantSubject {
 		t.Errorf("got subject %q, want %q", m.subject, wantSubject)
 	}
 	for _, body := range []struct{ name, content string }{{"html", m.html}, {"text", m.text}} {
 		for _, want := range []string{
-			"Cancha 1", "sábado 4 de octubre", "18:00–19:00",
+			"Pádel", "sábado 4 de octubre", "18:00–19:00",
 			"$ 1.500", "$ 12.500,50", "https://app.example.com/mis-reservas",
 		} {
 			if !strings.Contains(body.content, want) {
 				t.Errorf("%s body missing %q:\n%s", body.name, want, body.content)
 			}
+		}
+		if strings.Contains(body.content, "Cancha 1") {
+			t.Errorf("%s body names the assigned space:\n%s", body.name, body.content)
 		}
 	}
 }
@@ -198,7 +202,6 @@ func TestNotificationService_SendBookingConfirmation_ClaimErrorReleasesClaim(t *
 func TestNotificationService_SendBookingConfirmation_EscapesHTML(t *testing.T) {
 	const hostile = "<script>alert(1)</script>"
 	d := confirmedDetail()
-	d.SpaceName = hostile
 	d.CustomerUserName = &[]string{hostile}[0]
 	repo := &fakeNotificationRepo{detail: d}
 	sender := &fakeEmailSender{}

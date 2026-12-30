@@ -191,6 +191,7 @@ func main() {
 		protected.DELETE("/admin/users/:id", middleware.RequireRole(domain.RoleAdmin), authCtrl.DeleteUser)
 		protected.POST("/spaces", middleware.RequireRole(domain.RoleAdmin), spaceController.Create)
 		protected.PUT("/spaces/:id", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), spaceController.Update)
+		protected.PUT("/prices/:type", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), spaceController.SetTypePrice)
 		protected.POST("/spaces/:id/slots", middleware.RequireRole(domain.RoleAdmin), spaceController.CreateSlot)
 		protected.DELETE("/spaces/:id", middleware.RequireRole(domain.RoleAdmin), spaceController.Deactivate)
 		protected.DELETE("/admin/spaces/:id", middleware.RequireRole(domain.RoleAdmin), spaceController.HardDelete)

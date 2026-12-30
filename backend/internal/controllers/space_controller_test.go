@@ -3,9 +3,11 @@ package controllers
 import (
 	"bytes"
 	"context"
+	"errors"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"H1-canchas/internal/domain"
@@ -16,17 +18,18 @@ import (
 
 // mockSpaceService implements spaceServiceI for controller tests.
 type mockSpaceService struct {
-	createFn     func(ctx context.Context, name, spaceType string, description *string, pricePerSlot float64) (int64, error)
+	createFn     func(ctx context.Context, name, spaceType string, description *string, pricePerSlot *float64) (int64, error)
 	getAllFn      func(ctx context.Context) ([]domain.Space, error)
 	getByIDFn    func(ctx context.Context, id int64) (*domain.Space, error)
 	getSlotsFn   func(ctx context.Context, spaceID int64, date string) ([]domain.SpaceSlot, error)
 	createSlotFn func(ctx context.Context, spaceID int64, label string, description *string, startTime, endTime *string) (int64, error)
-	updateFn     func(ctx context.Context, id int64, name string, description *string, pricePerSlot float64) error
+	updateFn     func(ctx context.Context, id int64, name string, description *string, pricePerSlot *float64) error
 	deactivateFn func(ctx context.Context, id int64) error
 	hardDeleteFn func(ctx context.Context, id int64) error
+	setPriceFn   func(ctx context.Context, spaceType string, price float64) error
 }
 
-func (m *mockSpaceService) Create(ctx context.Context, name, spaceType string, description *string, pricePerSlot float64) (int64, error) {
+func (m *mockSpaceService) Create(ctx context.Context, name, spaceType string, description *string, pricePerSlot *float64) (int64, error) {
 	if m.createFn != nil {
 		return m.createFn(ctx, name, spaceType, description, pricePerSlot)
 	}
@@ -56,7 +59,7 @@ func (m *mockSpaceService) CreateSlot(ctx context.Context, spaceID int64, label 
 	}
 	return 1, nil
 }
-func (m *mockSpaceService) Update(ctx context.Context, id int64, name string, description *string, pricePerSlot float64) error {
+func (m *mockSpaceService) Update(ctx context.Context, id int64, name string, description *string, pricePerSlot *float64) error {
 	if m.updateFn != nil {
 		return m.updateFn(ctx, id, name, description, pricePerSlot)
 	}
@@ -76,6 +79,13 @@ func (m *mockSpaceService) HardDelete(ctx context.Context, id int64) error {
 	return nil
 }
 
+func (m *mockSpaceService) SetTypePrice(ctx context.Context, spaceType string, price float64) error {
+	if m.setPriceFn != nil {
+		return m.setPriceFn(ctx, spaceType, price)
+	}
+	return nil
+}
+
 func newSpaceRouter(svc spaceServiceI) *gin.Engine {
 	r := gin.New()
 	ctrl := NewSpaceController(svc)
@@ -84,6 +94,8 @@ func newSpaceRouter(svc spaceServiceI) *gin.Engine {
 	r.GET("/spaces/:id/slots", ctrl.GetSlots)
 	r.POST("/spaces", ctrl.Create)
 	r.DELETE("/spaces/:id", ctrl.Deactivate)
+	r.PUT("/spaces/:id", ctrl.Update)
+	r.PUT("/prices/:type", ctrl.SetTypePrice)
 	return r
 }
 
@@ -179,7 +191,7 @@ func TestSpaceController_Create_InvalidJSON(t *testing.T) {
 
 func TestSpaceController_Create_ValidationError(t *testing.T) {
 	svc := &mockSpaceService{
-		createFn: func(_ context.Context, _, _ string, _ *string, _ float64) (int64, error) {
+		createFn: func(_ context.Context, _, _ string, _ *string, _ *float64) (int64, error) {
 			return 0, service.ErrInvalidSpaceType
 		},
 	}
@@ -194,7 +206,7 @@ func TestSpaceController_Create_ValidationError(t *testing.T) {
 
 func TestSpaceController_Create_Success(t *testing.T) {
 	svc := &mockSpaceService{
-		createFn: func(_ context.Context, _, _ string, _ *string, _ float64) (int64, error) {
+		createFn: func(_ context.Context, _, _ string, _ *string, _ *float64) (int64, error) {
 			return 7, nil
 		},
 	}
@@ -234,5 +246,54 @@ func TestSpaceController_Deactivate_Success(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/spaces/1", nil))
 	if w.Code != http.StatusNoContent {
 		t.Errorf("got %d, want 204", w.Code)
+	}
+}
+
+// --- Price of a type ---
+
+func TestSpaceController_SetTypePrice(t *testing.T) {
+	cases := []struct {
+		name   string
+		body   string
+		err    error
+		status int
+	}{
+		{"ok", `{"price_per_slot":2000}`, nil, http.StatusOK},
+		{"missing price", `{}`, nil, http.StatusBadRequest},
+		{"unknown type", `{"price_per_slot":2000}`, service.ErrInvalidSpaceType, http.StatusBadRequest},
+		{"no spaces", `{"price_per_slot":2000}`, service.ErrNotFound, http.StatusNotFound},
+		{"unexpected", `{"price_per_slot":2000}`, errors.New("db"), http.StatusInternalServerError},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newSpaceRouter(&mockSpaceService{setPriceFn: func(_ context.Context, spaceType string, price float64) error {
+				if spaceType != "cancha_padel" || price != 2000 {
+					t.Errorf("got %q %v", spaceType, price)
+				}
+				return tc.err
+			}})
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/prices/cancha_padel", strings.NewReader(tc.body)))
+			if w.Code != tc.status {
+				t.Errorf("got %d, want %d: %s", w.Code, tc.status, w.Body)
+			}
+		})
+	}
+}
+
+func TestSpaceController_AnotherPriceForOneSpaceIsAConflict(t *testing.T) {
+	r := newSpaceRouter(&mockSpaceService{
+		createFn: func(context.Context, string, string, *string, *float64) (int64, error) { return 0, service.ErrTypePriceDiffers },
+		updateFn: func(context.Context, int64, string, *string, *float64) error { return service.ErrTypePriceDiffers },
+	})
+	for _, req := range []*http.Request{
+		httptest.NewRequest(http.MethodPost, "/spaces", strings.NewReader(`{"name":"C","type":"cancha_padel","price_per_slot":1}`)),
+		httptest.NewRequest(http.MethodPut, "/spaces/1", strings.NewReader(`{"name":"C","price_per_slot":1}`)),
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusConflict {
+			t.Errorf("%s: got %d, want 409: %s", req.Method, w.Code, w.Body)
+		}
 	}
 }

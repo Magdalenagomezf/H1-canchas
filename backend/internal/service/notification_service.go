@@ -54,9 +54,19 @@ func NewNotificationService(repo NotificationRepo, sender EmailSender, frontendU
 	}
 }
 
+// spaceTypeNames is how a type of space is told to people. The assigned space
+// is never named: nobody chooses it.
+var spaceTypeNames = map[string]string{
+	domain.SpaceTypePadel:      "Pádel",
+	domain.SpaceTypeFutbol:     "Fútbol",
+	domain.SpaceTypePadbol:     "Padbol",
+	domain.SpaceTypeBeachVoley: "Beach vóley",
+	domain.SpaceTypeQuincho:    "Quincho",
+}
+
 type bookingConfirmationData struct {
 	CustomerName  string
-	SpaceName     string
+	SpaceType     string
 	DateText      string
 	TimeText      string
 	DepositPaid   string
@@ -145,7 +155,7 @@ func (s *NotificationService) render(d *domain.BookingDetail) (subject, htmlBody
 	dateText := formatSpanishDate(d.BookingDate)
 
 	data := bookingConfirmationData{
-		SpaceName:     d.SpaceName,
+		SpaceType:     spaceTypeNames[d.SpaceType],
 		DateText:      dateText,
 		TimeText:      slotTimeText(d),
 		DepositPaid:   formatPesos(d.DepositAmount),
@@ -166,7 +176,7 @@ func (s *NotificationService) render(d *domain.BookingDetail) (subject, htmlBody
 		return "", "", "", fmt.Errorf("render text: %w", err)
 	}
 
-	subject = fmt.Sprintf("Reserva confirmada — %s, %s", d.SpaceName, dateText)
+	subject = fmt.Sprintf("Reserva confirmada — %s, %s", spaceTypeNames[d.SpaceType], dateText)
 	return subject, htmlBuf.String(), textBuf.String(), nil
 }
 

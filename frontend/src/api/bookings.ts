@@ -9,10 +9,7 @@ export interface CreateBookingPayload {
   booking_date: string;
 }
 
-export interface CreateManualBookingPayload {
-  space_id: number;
-  slot_id: number;
-  booking_date: string;
+export interface CreateManualBookingPayload extends CreateBookingPayload {
   customer_name: string;
   customer_phone: string;
 }
@@ -65,8 +62,9 @@ export const voidPayment = (id: number, kind: PaymentKind, reason: string): Prom
 // ── Turnos fijos (profesores) y bloqueos por mantenimiento ────────────────────
 
 export interface CreateRecurringBookingPayload {
-  space_id: number;
-  slot_id: number;
+  space_type: SpaceType;
+  start_time: string;
+  end_time: string;
   weekday: number; // 0=domingo .. 6=sábado
   customer_name: string;
   customer_phone: string;
@@ -76,8 +74,10 @@ export interface CreateRecurringBookingPayload {
 }
 
 export interface CreateMaintenanceBlockPayload {
-  space_id: number;
-  slot_id?: number | null; // null/omitido = todos los turnos activos del espacio
+  space_type: SpaceType;
+  scope: 'one' | 'all'; // one space of the type, or all of them
+  start_time?: string; // without times it blocks the whole day
+  end_time?: string;
   start_date: string;
   end_date: string;
   reason: string;

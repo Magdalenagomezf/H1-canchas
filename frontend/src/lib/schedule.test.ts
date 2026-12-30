@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstDay, restoreSelection, slugOfType, timeRange, typeOfSlug } from './schedule';
+import { firstDay, restoreSelection, slugOfType, timeRange, typeOfSlug, typesOf } from './schedule';
 
 const slot = (start_time: string, end_time: string, available = true) => ({
   label: 'x', start_time, end_time, available,
@@ -53,5 +53,12 @@ describe('restoreSelection', () => {
     expect(restoreSelection(undefined, '2026-12-30', 14)).toBeNull();
     expect(restoreSelection(pending, '2027-01-01', 14)).toBeNull();
     expect(restoreSelection({ ...pending, date: '2027-01-13' }, '2026-12-30', 14)).toBeNull();
+  });
+});
+
+describe('typesOf', () => {
+  it('lists each type once, in a fixed order', () => {
+    expect(typesOf([{ type: 'quincho' }, { type: 'cancha_padel' }, { type: 'quincho' }])).toEqual(['cancha_padel', 'quincho']);
+    expect(typesOf(undefined)).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ type CreateSpaceRequest struct {
 	Name         string  `json:"name" binding:"required"`
 	Type         string  `json:"type" binding:"required"`
 	Description  *string `json:"description,omitempty"`
-	PricePerSlot float64 `json:"price_per_slot" binding:"required"`
+	PricePerSlot *float64 `json:"price_per_slot"` // only needed by the first space of a type; see SpaceService.priceForSpace
 }
 
 // SpaceResponse es lo que devuelve la API al cliente.
@@ -35,7 +35,7 @@ type SlotResponse struct {
 type UpdateSpaceRequest struct {
 	Name         string  `json:"name"          binding:"required"`
 	Description  *string `json:"description"`
-	PricePerSlot float64 `json:"price_per_slot" binding:"required"`
+	PricePerSlot *float64 `json:"price_per_slot"` // only needed by the first space of a type; see SpaceService.priceForSpace
 }
 
 // CreateSlotRequest es el JSON para agregar un slot a un espacio.
@@ -46,4 +46,7 @@ type CreateSlotRequest struct {
 	EndTime     *string `json:"end_time"`
 }
 
-// SpaceWithSlotsResponse agrupa espacio y sus turnos en una sola respuesta.
+// SetTypePriceRequest is the price of all the spaces of a type.
+type SetTypePriceRequest struct {
+	PricePerSlot float64 `json:"price_per_slot" binding:"required"`
+}

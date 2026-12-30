@@ -63,7 +63,7 @@ Hoy se reserva un `space_id` con un `slot_id`. En el diseño nuevo la persona el
 2. **Backend:** disponibilidad por tipo y asignación automática, con pruebas.
 3. **Base:** letra, colores, botones, menú, pie y logo con letra Outfit.
 4. **Pantalla de horarios**, con la interfaz rediseñada y sin 3D todavía (foto).
-5. **Panel por tipo de espacio:** reservas manuales, turnos fijos, bloqueos y precio. Se deja de mostrar el espacio asignado (también en Mis reservas y en el mail) y se cierra la reserva de un espacio puntual.
+5. **Panel por tipo de espacio:** reservas manuales, turnos fijos, bloqueos y precio. Se deja de mostrar el espacio asignado (también en Mis reservas y en el mail) y se cierra la reserva de un espacio puntual. En dos PR: primero el panel, el precio y lo que se muestra; cuando eso está en producción, se cierra la reserva por espacio, para no cortar un panel que haya quedado abierto.
 6. **Escena 3D** como componente, con su versión sin 3D, sumada a horarios.
 7. **Portada** club de noche.
 8. **Resto de pantallas:** login, Mis reservas, perfil, pago y panel.

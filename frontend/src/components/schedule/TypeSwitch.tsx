@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getSpaces } from '@/api/spaces';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
-import { slugOfType } from '@/lib/schedule';
+import { slugOfType, typesOf } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 import type { SpaceType } from '@/types';
 
@@ -11,7 +11,7 @@ export function TypeSwitch({ current, className }: { current: SpaceType; classNa
   const { data: spaces, isLoading } = useQuery({ queryKey: ['spaces'], queryFn: getSpaces });
   // Keeps its place while loading, so the title above does not move
   if (isLoading) return <div className={cn('h-11', className)} />;
-  const types = (Object.keys(SPACE_TYPE_LABEL) as SpaceType[]).filter((t) => spaces?.some((s) => s.type === t));
+  const types = typesOf(spaces);
   if (types.length < 2) return null;
 
   return (

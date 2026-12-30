@@ -16,11 +16,13 @@ type mockSpaceRepo struct {
 	getByIDFn                   func(ctx context.Context, id int64) (*domain.Space, error)
 	getSlotsBySpaceIDFn         func(ctx context.Context, spaceID int64) ([]domain.SpaceSlot, error)
 	getAvailableSlotsForDateFn  func(ctx context.Context, spaceID int64, date string) ([]domain.SpaceSlot, error)
-	updateFn                    func(ctx context.Context, id int64, name string, description *string, pricePerSlot float64) error
+	updateFn                    func(ctx context.Context, id int64, name string, description *string) error
 	createSlotFn                func(ctx context.Context, slot *domain.SpaceSlot) (int64, error)
 	deactivateFn                func(ctx context.Context, id int64) error
 	hasBookingsFn               func(ctx context.Context, id int64) (bool, error)
 	hardDeleteFn                func(ctx context.Context, id int64) error
+	getTypePriceFn              func(ctx context.Context, spaceType string) (*float64, error)
+	setTypePriceFn              func(ctx context.Context, spaceType string, price float64) (bool, error)
 }
 
 func (m *mockSpaceRepo) Create(ctx context.Context, space *domain.Space) (int64, error) {
@@ -58,9 +60,9 @@ func (m *mockSpaceRepo) GetAvailableSlotsForDate(ctx context.Context, spaceID in
 	return nil, nil
 }
 
-func (m *mockSpaceRepo) Update(ctx context.Context, id int64, name string, description *string, pricePerSlot float64) error {
+func (m *mockSpaceRepo) Update(ctx context.Context, id int64, name string, description *string) error {
 	if m.updateFn != nil {
-		return m.updateFn(ctx, id, name, description, pricePerSlot)
+		return m.updateFn(ctx, id, name, description)
 	}
 	return nil
 }
@@ -122,7 +124,7 @@ func TestSpaceService_Create_Validations(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := svc.Create(context.Background(), tc.spaceName, tc.spaceType, nil, tc.price)
+			_, err := svc.Create(context.Background(), tc.spaceName, tc.spaceType, nil, &tc.price)
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("got %v, want %v", err, tc.wantErr)
 			}
@@ -136,7 +138,7 @@ func TestSpaceService_Create_Success(t *testing.T) {
 	}
 	svc := NewSpaceService(repo)
 
-	id, err := svc.Create(context.Background(), "Cancha 1", domain.SpaceTypePadel, nil, 1500)
+	id, err := svc.Create(context.Background(), "Cancha 1", domain.SpaceTypePadel, nil, pesos(1500.0))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -157,7 +159,7 @@ func TestSpaceService_Create_HourlyTypes_GenerateSameSlotsAsPadel(t *testing.T) 
 			},
 		}
 		svc := NewSpaceService(repo)
-		if _, err := svc.Create(context.Background(), "Cancha", spaceType, nil, 1500); err != nil {
+		if _, err := svc.Create(context.Background(), "Cancha", spaceType, nil, pesos(1500.0)); err != nil {
 			t.Fatalf("%s: unexpected error: %v", spaceType, err)
 		}
 		return slots
@@ -195,7 +197,7 @@ func TestSpaceService_Create_EmptyDescription_TreatedAsNil(t *testing.T) {
 	}
 	svc := NewSpaceService(repo)
 
-	_, err := svc.Create(context.Background(), "Cancha", domain.SpaceTypeFutbol, ptr("  "), 500)
+	_, err := svc.Create(context.Background(), "Cancha", domain.SpaceTypeFutbol, ptr("  "), pesos(500.0))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -385,7 +387,7 @@ func TestSpaceService_Update_Validations(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			svc := NewSpaceService(activeRepo)
-			err := svc.Update(context.Background(), tc.id, tc.svcName, nil, tc.price)
+			err := svc.Update(context.Background(), tc.id, tc.svcName, nil, &tc.price)
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("got %v, want %v", err, tc.wantErr)
 			}
@@ -399,7 +401,7 @@ func TestSpaceService_Update_SpaceNotFound(t *testing.T) {
 	}
 	svc := NewSpaceService(repo)
 
-	err := svc.Update(context.Background(), 1, "Cancha", nil, 100)
+	err := svc.Update(context.Background(), 1, "Cancha", nil, nil)
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want ErrNotFound", err)
 	}
@@ -408,11 +410,12 @@ func TestSpaceService_Update_SpaceNotFound(t *testing.T) {
 func TestSpaceService_Update_Success(t *testing.T) {
 	repo := &mockSpaceRepo{
 		getByIDFn: func(_ context.Context, _ int64) (*domain.Space, error) { return activeSpace(), nil },
-		updateFn:  func(_ context.Context, _ int64, _ string, _ *string, _ float64) error { return nil },
+		updateFn:  func(_ context.Context, _ int64, _ string, _ *string) error { return nil },
+		getTypePriceFn: func(context.Context, string) (*float64, error) { return pesos(1500), nil },
 	}
 	svc := NewSpaceService(repo)
 
-	err := svc.Update(context.Background(), 1, "Cancha Nueva", ptr("Descripción"), 2000)
+	err := svc.Update(context.Background(), 1, "Cancha Nueva", ptr("Descripción"), nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

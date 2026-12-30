@@ -2,7 +2,7 @@
 
 {{if .CustomerName}}Hola {{.CustomerName}}, t{{else}}T{{end}}u reserva quedó confirmada. Acá tenés el detalle:
 
-Espacio: {{.SpaceName}}
+Espacio: {{.SpaceType}}
 Fecha: {{.DateText}}
 Horario: {{.TimeText}}
 Seña pagada: {{.DepositPaid}}

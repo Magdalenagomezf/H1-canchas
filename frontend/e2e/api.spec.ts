@@ -44,7 +44,7 @@ test('public endpoints return the space and slot fields the frontend reads', asy
     id: space.id,
     name: space.name,
     type: 'cancha_padel',
-    price_per_slot: 10000,
+    price_per_slot: space.price,
   });
 
   const slots = await anon.get(`/spaces/${space.id}/slots?date=${tomorrow}`);
@@ -235,6 +235,25 @@ test('booking by type assigns a space and never tells how many are left', async 
   await anon.dispose();
   await firstApi.dispose();
   await secondApi.dispose();
+});
+
+// Runs against QA too: it only sets the price the type already has.
+test('the price belongs to the type of space, never to one space', async () => {
+  const path = '/prices/cancha_padel';
+  expect((await admin.put(path, { data: { price_per_slot: space.price } })).status()).toBe(200);
+  expect((await admin.put(path, { data: { price_per_slot: 0 } })).status()).toBe(400);
+  expect((await admin.put('/prices/tenis', { data: { price_per_slot: space.price } })).status()).toBe(400);
+
+  const other = { name: space.name, price_per_slot: space.price + 1 };
+  expect((await admin.put(`/spaces/${space.id}`, { data: other })).status()).toBe(409);
+  expect((await admin.post('/spaces', { data: { ...other, type: 'cancha_padel' } })).status()).toBe(409);
+  expect((await admin.put(`/spaces/${space.id}`, { data: { name: space.name, description: 'Creado por los tests E2E' } })).status()).toBe(200);
+  expect(await (await admin.get(`/spaces/${space.id}`)).json()).toMatchObject({ price_per_slot: space.price });
+
+  const c = await registerCustomer('API Precio');
+  const customer = await loginAs(c.phone, c.password);
+  expect((await customer.put(path, { data: { price_per_slot: space.price } })).status()).toBe(403);
+  await customer.dispose();
 });
 
 test('staff book, repeat and block by type of space', async () => {

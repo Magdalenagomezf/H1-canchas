@@ -168,3 +168,50 @@ func TestSpaceRepo_Deactivate_NotFound(t *testing.T) {
 		t.Errorf("expected sql.ErrNoRows, got %v", err)
 	}
 }
+
+func TestSpaceRepo_TypePrice_IsOneForTheWholeType(t *testing.T) {
+	truncateAll(t)
+	ctx := context.Background()
+	repo := repository.NewSpaceRepository(testDB)
+
+	if p, err := repo.GetTypePrice(ctx, domain.SpaceTypePadel); err != nil || p != nil {
+		t.Fatalf("no spaces: got %v, %v", p, err)
+	}
+	if found, err := repo.SetTypePrice(ctx, domain.SpaceTypePadel, 500); err != nil || found {
+		t.Fatalf("no spaces: got found %v, %v", found, err)
+	}
+
+	create := func(spaceType string, price float64) int64 {
+		id, err := repo.Create(ctx, &domain.Space{Name: "X", Type: spaceType, PricePerSlot: price})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	a, b := create(domain.SpaceTypePadel, 1500), create(domain.SpaceTypePadel, 1200)
+	gone, other := create(domain.SpaceTypePadel, 100), create(domain.SpaceTypeQuincho, 9000)
+	if err := repo.Deactivate(ctx, gone); err != nil {
+		t.Fatal(err)
+	}
+
+	if p, err := repo.GetTypePrice(ctx, domain.SpaceTypePadel); err != nil || p == nil || *p != 1200 {
+		t.Fatalf("lowest active price: got %v, %v", p, err)
+	}
+	if found, err := repo.SetTypePrice(ctx, domain.SpaceTypePadel, 2000.5); err != nil || !found {
+		t.Fatalf("got found %v, %v", found, err)
+	}
+	for id, want := range map[int64]float64{a: 2000.5, b: 2000.5, gone: 100, other: 9000} {
+		s, err := repo.GetByID(ctx, id)
+		if err != nil || s == nil || s.PricePerSlot != want {
+			t.Errorf("space %d: got %+v, %v, want price %v", id, s, err, want)
+		}
+	}
+
+	// Editing a space keeps its price.
+	if err := repo.Update(ctx, a, "Y", nil); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := repo.GetByID(ctx, a); s.Name != "Y" || s.PricePerSlot != 2000.5 {
+		t.Errorf("after editing: %+v", s)
+	}
+}

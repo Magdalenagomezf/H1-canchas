@@ -45,6 +45,8 @@ const SLOW_FRAME_SECONDS = 0.04;
 const TOO_SLOW_FRAME_SECONDS = 0.08;
 const FRAMES_TO_MEASURE = 60;
 const TAP_PIXELS = 6;
+/** Nothing is drawn closer to the camera than this part of its distance. */
+const NEAREST_PART = 0.15;
 
 /** Canvas, camera, frames and gestures: what every 3D scene of the club needs. */
 export function createStage({ host, canvas, context, still, onReady, onLost }: StageOptions) {
@@ -230,4 +232,7 @@ export function orbit(camera: PerspectiveCamera, target: Vector3, angle: number,
     target.z + Math.cos(angle) * Math.cos(up) * distance,
   );
   camera.lookAt(target);
+  // Too small for a camera so far away, and the floors, millimetres apart, flicker through each other
+  camera.near = distance * NEAREST_PART;
+  camera.updateProjectionMatrix();
 }

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { retryWhileWakingUp, wakeUpDelay } from '@/lib/wakeUp';
 import type { SpaceType } from '@/types';
 
-/** Goes from one type of space to another. Only the types the club has; hidden with just one. */
+/** Goes from one type of space to another. Only the types the club has. With just one, its name on a phone, where the page shows no title. */
 export function TypeSwitch({ current, className }: { current: SpaceType; className?: string }) {
   const { data, isLoading } = useQuery({
     queryKey: ['space-types'],
@@ -18,7 +18,9 @@ export function TypeSwitch({ current, className }: { current: SpaceType; classNa
   // Keeps its place while loading, so the title above does not move
   if (isLoading) return <div className={cn('h-11', className)} />;
   const types = uniqueTypes(data);
-  if (types.length < 2) return null;
+  if (types.length < 2) {
+    return <p aria-hidden="true" className={cn('font-semibold lg:hidden', className)}>{SPACE_TYPE_LABEL[current]}</p>;
+  }
 
   return (
     <nav aria-label="Qué reservar" className={cn('flex flex-wrap gap-x-7', className)}>

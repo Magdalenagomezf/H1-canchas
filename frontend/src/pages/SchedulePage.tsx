@@ -11,6 +11,7 @@ import { TypeSwitch } from '@/components/schedule/TypeSwitch';
 import { useSchedule } from '@/components/schedule/useSchedule';
 import { SpaceScene } from '@/components/scene/SpaceScene';
 import { typeOfSlug } from '@/lib/schedule';
+import { cn } from '@/lib/utils';
 import type { SpaceType } from '@/types';
 
 /** Day and time of a type of space. Nobody chooses which space: the system assigns a free one. */
@@ -43,7 +44,8 @@ function TypeSchedule({ type }: { type: SpaceType }) {
         {/* The scene melts into the panel instead of ending in a line */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-1/5 bg-gradient-to-l from-black to-transparent max-lg:hidden" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-3 md:px-10 lg:px-16 lg:pb-10">
-          <h1 className={PAGE_TITLE}>{SPACE_TYPE_LABEL[type]}</h1>
+          {/* On a phone the switch right below already says it */}
+          <h1 className={cn(PAGE_TITLE, 'max-lg:sr-only')}>{SPACE_TYPE_LABEL[type]}</h1>
           <TypeSwitch current={type} className="pointer-events-auto mt-2 w-fit lg:mt-5" />
         </div>
       </div>

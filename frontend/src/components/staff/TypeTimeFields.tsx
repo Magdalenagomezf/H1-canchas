@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getSpaceTypes } from '@/api/spaces';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
 import { MONO } from '@/components/landing/ui';
-import { inOrder, timeRange } from '@/lib/schedule';
+import { uniqueTypes, timeRange } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 import type { SpaceType } from '@/types';
 import { BTN_LINE, choiceClass, ERROR_TEXT, LABEL } from './styles';
@@ -17,7 +17,7 @@ export function TypeField({ label = 'Qué se reserva', value, onChange }: {
   onChange: (type: SpaceType) => void;
 }) {
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['space-types'], queryFn: getSpaceTypes });
-  const types = inOrder(data);
+  const types = uniqueTypes(data);
   return (
     <div role="group" aria-label={label}>
       <span className={LABEL}>{label}</span>

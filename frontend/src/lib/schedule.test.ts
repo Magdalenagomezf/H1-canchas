@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstDay, inOrder, restoreSelection, slugOfType, timeRange, typeOfSlug } from './schedule';
+import { firstDay, uniqueTypes, restoreSelection, slugOfType, timeRange, typeOfSlug } from './schedule';
 
 const slot = (start_time: string, end_time: string, available = true) => ({
   label: 'x', start_time, end_time, available,
@@ -56,9 +56,9 @@ describe('restoreSelection', () => {
   });
 });
 
-describe('inOrder', () => {
+describe('uniqueTypes', () => {
   it('lists each type once, in a fixed order', () => {
-    expect(inOrder(['quincho', 'cancha_padel', 'quincho'])).toEqual(['cancha_padel', 'quincho']);
-    expect(inOrder(undefined)).toEqual([]);
+    expect(uniqueTypes(['quincho', 'cancha_padel', 'quincho'])).toEqual(['cancha_padel', 'quincho']);
+    expect(uniqueTypes(undefined)).toEqual([]);
   });
 });

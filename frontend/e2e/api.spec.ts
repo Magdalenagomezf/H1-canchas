@@ -27,6 +27,12 @@ test('everyone can see what can be booked, never which spaces there are', async 
   const c = await registerCustomer('API Spaces');
   const anon = await apiAs();
   const customer = await loginAs(c.phone, c.password);
+  const phone = uniquePhone();
+  const staff = await admin.post('/admin/users', {
+    data: { name: 'API Recepción', phone, password: TEST_PASSWORD, role: 'receptionist' },
+  });
+  expect(staff.status()).toBe(201);
+  const receptionist = await loginAs(phone, TEST_PASSWORD);
 
   const types = await anon.get('/space-types');
   expect(types.status()).toBe(200);
@@ -37,9 +43,12 @@ test('everyone can see what can be booked, never which spaces there are', async 
   for (const path of ['/spaces', `/spaces/${space.id}`, `/spaces/${space.id}/slots?date=${tomorrow}`]) {
     expect((await anon.get(path)).status()).toBe(401);
     expect((await customer.get(path)).status()).toBe(403);
+    expect((await receptionist.get(path)).status()).toBe(200);
   }
   await anon.dispose();
   await customer.dispose();
+  await receptionist.dispose();
+  await admin.delete(`/admin/users/${(await staff.json()).id}`);
 });
 
 test('staff get the space and slot fields the panel reads', async () => {

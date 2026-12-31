@@ -50,6 +50,6 @@ export function restoreSelection(
   return pending;
 }
 
-/** The types of space given, once each and always in the same order. */
-export const inOrder = (types: SpaceType[] | undefined): SpaceType[] =>
+/** The known types among the ones given: each one once, always in the same order. */
+export const uniqueTypes = (types: SpaceType[] | undefined): SpaceType[] =>
   (Object.keys(TYPE_SLUG) as SpaceType[]).filter((type) => types?.includes(type));

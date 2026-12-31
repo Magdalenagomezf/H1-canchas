@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getSpaceTypes } from '@/api/spaces';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
-import { inOrder, slugOfType } from '@/lib/schedule';
+import { uniqueTypes, slugOfType } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
 import { retryWhileWakingUp, wakeUpDelay } from '@/lib/wakeUp';
 import type { SpaceType } from '@/types';
@@ -17,7 +17,7 @@ export function TypeSwitch({ current, className }: { current: SpaceType; classNa
   });
   // Keeps its place while loading, so the title above does not move
   if (isLoading) return <div className={cn('h-11', className)} />;
-  const types = inOrder(data);
+  const types = uniqueTypes(data);
   if (types.length < 2) return null;
 
   return (

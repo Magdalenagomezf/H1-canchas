@@ -171,9 +171,7 @@ func main() {
 	r.GET("/health", controllers.NewHealthController(db, commit).Health)
 
 	// Rutas públicas
-	r.GET("/spaces", spaceController.GetAll)
-	r.GET("/spaces/:id", spaceController.GetByID)
-	r.GET("/spaces/:id/slots", spaceController.GetSlots)
+	r.GET("/space-types", spaceController.GetTypes)
 	r.GET("/availability", bookingCtrl.Availability)
 	// Lo llama Mercado Pago directamente, no puede requerir JWT del front.
 	r.POST("/payments/webhook", paymentCtrl.Webhook)
@@ -182,6 +180,8 @@ func main() {
 	protected := r.Group("/")
 	protected.Use(middleware.Auth(cfg.JWTSecret))
 	{
+		staffOnly := middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist)
+
 		// Any authenticated user, staff included.
 		protected.GET("/me", authCtrl.GetMe)
 		protected.PATCH("/me", authCtrl.UpdateMe)
@@ -189,29 +189,33 @@ func main() {
 		protected.POST("/admin/users", middleware.RequireRole(domain.RoleAdmin), authCtrl.CreateStaff)
 		protected.PATCH("/admin/users/:id/role", middleware.RequireRole(domain.RoleAdmin), authCtrl.UpdateRole)
 		protected.DELETE("/admin/users/:id", middleware.RequireRole(domain.RoleAdmin), authCtrl.DeleteUser)
+		// Which spaces there are, and how many, is only for staff.
+		protected.GET("/spaces", staffOnly, spaceController.GetAll)
+		protected.GET("/spaces/:id", staffOnly, spaceController.GetByID)
+		protected.GET("/spaces/:id/slots", staffOnly, spaceController.GetSlots)
 		protected.POST("/spaces", middleware.RequireRole(domain.RoleAdmin), spaceController.Create)
-		protected.PUT("/spaces/:id", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), spaceController.Update)
-		protected.PUT("/prices/:type", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), spaceController.SetTypePrice)
+		protected.PUT("/spaces/:id", staffOnly, spaceController.Update)
+		protected.PUT("/prices/:type", staffOnly, spaceController.SetTypePrice)
 		protected.POST("/spaces/:id/slots", middleware.RequireRole(domain.RoleAdmin), spaceController.CreateSlot)
 		protected.DELETE("/spaces/:id", middleware.RequireRole(domain.RoleAdmin), spaceController.Deactivate)
 		protected.DELETE("/admin/spaces/:id", middleware.RequireRole(domain.RoleAdmin), spaceController.HardDelete)
 		// Bookings
 		protected.GET("/bookings", bookingCtrl.GetMyBookings)
 		protected.GET("/bookings/:id", bookingCtrl.GetByID)
-		protected.GET("/admin/bookings", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), bookingCtrl.GetAll)
-		protected.POST("/bookings/manual", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), bookingCtrl.CreateManual)
+		protected.GET("/admin/bookings", staffOnly, bookingCtrl.GetAll)
+		protected.POST("/bookings/manual", staffOnly, bookingCtrl.CreateManual)
 		protected.POST("/bookings", bookingCtrl.Create)
 		protected.PATCH("/bookings/:id/cancel", bookingCtrl.Cancel)
 		// Turnos fijos (profesores) y bloqueos por mantenimiento
-		protected.POST("/bookings/recurring", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), bookingBatchCtrl.CreateRecurring)
-		protected.POST("/bookings/block", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), bookingBatchCtrl.CreateBlock)
-		protected.GET("/bookings/batches", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), bookingBatchCtrl.GetAll)
-		protected.PATCH("/bookings/batches/:id/cancel", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), bookingBatchCtrl.Cancel)
+		protected.POST("/bookings/recurring", staffOnly, bookingBatchCtrl.CreateRecurring)
+		protected.POST("/bookings/block", staffOnly, bookingBatchCtrl.CreateBlock)
+		protected.GET("/bookings/batches", staffOnly, bookingBatchCtrl.GetAll)
+		protected.PATCH("/bookings/batches/:id/cancel", staffOnly, bookingBatchCtrl.Cancel)
 		// Payments
 		protected.POST("/bookings/:id/payments", paymentCtrl.GeneratePreference)
-		protected.PATCH("/bookings/:id/payment", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), paymentCtrl.MarkPayment)
-		protected.GET("/admin/cash-close", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), cashCloseCtrl.GetDay)
-		protected.POST("/admin/cash-close", middleware.RequireRole(domain.RoleAdmin, domain.RoleReceptionist), cashCloseCtrl.Close)
+		protected.PATCH("/bookings/:id/payment", staffOnly, paymentCtrl.MarkPayment)
+		protected.GET("/admin/cash-close", staffOnly, cashCloseCtrl.GetDay)
+		protected.POST("/admin/cash-close", staffOnly, cashCloseCtrl.Close)
 		protected.PATCH("/admin/cash-close", middleware.RequireRole(domain.RoleAdmin), cashCloseCtrl.Recount)
 	}
 

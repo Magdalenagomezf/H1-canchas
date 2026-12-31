@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"H1-canchas/internal/domain"
@@ -466,5 +467,45 @@ func TestSpaceService_Deactivate_Success(t *testing.T) {
 	err := svc.Deactivate(context.Background(), 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+// --- SpaceService.GetTypes ---
+
+func TestSpaceService_GetTypes(t *testing.T) {
+	tests := []struct {
+		name   string
+		spaces []domain.Space
+		want   []string
+	}{
+		{"each type once", []domain.Space{
+			{Name: "Cancha 1", Type: domain.SpaceTypePadel},
+			{Name: "Cancha 2", Type: domain.SpaceTypePadel},
+			{Name: "Quincho 1", Type: domain.SpaceTypeQuincho},
+		}, []string{domain.SpaceTypePadel, domain.SpaceTypeQuincho}},
+		{"no spaces is an empty list, not null", nil, []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := NewSpaceService(&mockSpaceRepo{
+				getAllFn: func(context.Context) ([]domain.Space, error) { return tt.spaces, nil },
+			})
+			got, err := svc.GetTypes(context.Background())
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSpaceService_GetTypes_RepoError(t *testing.T) {
+	svc := NewSpaceService(&mockSpaceRepo{
+		getAllFn: func(context.Context) ([]domain.Space, error) { return nil, errors.New("db down") },
+	})
+	if _, err := svc.GetTypes(context.Background()); err == nil {
+		t.Error("expected an error")
 	}
 }

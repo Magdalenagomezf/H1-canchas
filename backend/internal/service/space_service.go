@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"H1-canchas/internal/domain"
@@ -135,6 +136,22 @@ func (s *SpaceService) GetAll(ctx context.Context) ([]domain.Space, error) {
 		return nil, fmt.Errorf("SpaceService.GetAll: %w", err)
 	}
 	return spaces, nil
+}
+
+// GetTypes devuelve los tipos que tienen al menos un espacio activo, sin repetir.
+// No dice cuántos espacios hay ni cuáles son.
+func (s *SpaceService) GetTypes(ctx context.Context) ([]string, error) {
+	spaces, err := s.repo.GetAll(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("SpaceService.GetTypes: %w", err)
+	}
+	types := []string{}
+	for _, space := range spaces {
+		if !slices.Contains(types, space.Type) {
+			types = append(types, space.Type)
+		}
+	}
+	return types, nil
 }
 
 // GetByID devuelve un espacio por ID.

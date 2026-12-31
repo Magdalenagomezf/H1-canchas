@@ -3,68 +3,41 @@ import { motion, useInView, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { STEPS } from './content';
 import { FadeIn } from './Reveal';
-import { SectionLabel } from './SectionLabel';
-import { CONTAINER, EASE, SECTION_Y, SUBTITLE, VIEWPORT } from './ui';
+import { CONTAINER, EASE, SECTION_TITLE, SECTION_Y, VIEWPORT } from './ui';
 
-const LINE = 'absolute bg-white/70';
-
-/** One court marking that draws in when `show` flips to true. */
-function CourtLine({
-  axis,
-  origin,
-  show,
-  delay = 0,
-  className,
-}: {
-  axis: 'x' | 'y';
-  origin: string;
-  show: boolean;
-  delay?: number;
-  className?: string;
-}) {
-  const reduce = useReducedMotion();
-  const hidden = reduce ? { opacity: 0 } : axis === 'x' ? { scaleX: 0 } : { scaleY: 0 };
-  const shown = reduce ? { opacity: 1 } : axis === 'x' ? { scaleX: 1 } : { scaleY: 1 };
-  return (
-    <motion.div
-      aria-hidden="true"
-      className={cn(LINE, origin, className)}
-      initial={hidden}
-      animate={show ? shown : hidden}
-      transition={{ duration: reduce ? 0.4 : 1.1, ease: EASE, delay }}
-    />
-  );
-}
-
-/**
- * Three steps joined by a single continuous line (no boxes).
- * Desktop: horizontal line above the steps. Mobile: vertical line on the left.
- */
+/** Three steps side by side, on phones too, joined by a light line that draws itself. */
 export function HowToBook() {
-  const courtRef = useRef<HTMLDivElement>(null);
-  // Observe the unclipped/unscaled wrapper, never the drawn lines.
-  const show = useInView(courtRef, VIEWPORT);
+  const reduce = useReducedMotion();
+  const stepsRef = useRef<HTMLDivElement>(null);
+  // Observe the unscaled wrapper, never the drawn line.
+  const show = useInView(stepsRef, VIEWPORT);
 
   return (
-    <section aria-label="Cómo reservar" className={cn('bg-black text-white', SECTION_Y)}>
+    <section aria-labelledby="how-title" className={cn('bg-black text-paper', SECTION_Y)}>
       <div className={CONTAINER}>
-        <SectionLabel number="03" label="Cómo reservar" />
+        <h2 id="how-title" className={SECTION_TITLE}>Cómo reservar</h2>
 
-        <div ref={courtRef} className="relative mt-14 md:mt-24">
-          {/* One continuous line joining the steps: horizontal on desktop, vertical on mobile */}
-          <CourtLine axis="x" origin="origin-left" show={show} className="left-0 top-0 hidden h-px w-full md:block" />
-          <CourtLine axis="y" origin="origin-top" show={show} className="left-0 top-0 h-full w-px md:hidden" />
-
-          <ol className="relative grid grid-cols-1 gap-y-14 pl-8 md:grid-cols-3 md:gap-x-10 md:pl-0 md:pt-12 lg:gap-x-16 lg:pt-16">
+        <div ref={stepsRef} className="relative mt-10 md:mt-16">
+          <motion.div
+            aria-hidden="true"
+            className="light-line absolute inset-x-0 top-0 h-[2px] origin-left"
+            initial={reduce ? { opacity: 0 } : { scaleX: 0 }}
+            animate={show ? (reduce ? { opacity: 1 } : { scaleX: 1 }) : undefined}
+            transition={{ duration: reduce ? 0.4 : 1.2, ease: EASE, delay: 0.15 }}
+          />
+          <ol className="grid grid-cols-3 gap-x-3 pt-[26px] md:gap-x-[clamp(1.5rem,4vw,4rem)] md:pt-14">
             {STEPS.map((step, i) => (
               <li key={step.number}>
                 <FadeIn delay={i * 0.12}>
-                  <span className="block font-title text-[clamp(3.75rem,7.4vw,7rem)] font-light leading-[0.9] tracking-[-0.03em]">
+                  <span
+                    aria-hidden="true"
+                    className="block font-title text-[44px] font-light leading-[0.9] tracking-[-0.03em] md:text-[clamp(3.75rem,7.4vw,7rem)]"
+                  >
                     {step.number}
                     <span className="text-bar">/</span>
                   </span>
-                  <h3 className={cn(SUBTITLE, 'mt-6')}>{step.title}</h3>
-                  <p className="mt-2 max-w-xs text-base text-concrete">{step.text}</p>
+                  <h3 className="mt-4 font-title text-base font-normal leading-tight md:mt-6 md:text-2xl">{step.title}</h3>
+                  <p className="mt-2 max-w-[32ch] text-[13px] leading-[1.45] text-concrete md:text-base">{step.text}</p>
                 </FadeIn>
               </li>
             ))}

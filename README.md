@@ -61,8 +61,9 @@ Copiar `.env.example` a `.env` y completar:
 |---|---|---|
 | POST | `/auth/register` | Público |
 | POST | `/auth/login` | Público |
-| GET | `/spaces` | Público |
-| GET | `/spaces/:id/slots` | Público |
+| GET | `/space-types` | Público |
+| GET | `/spaces` | Receptionist / Admin |
+| GET | `/spaces/:id/slots` | Receptionist / Admin |
 | POST | `/bookings` | Customer |
 | GET | `/bookings` | Customer / Staff |
 | PATCH | `/bookings/:id/cancel` | Owner / Staff |

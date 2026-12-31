@@ -26,6 +26,7 @@ type mockSpaceService struct {
 	updateFn     func(ctx context.Context, id int64, name string, description *string, pricePerSlot *float64) error
 	deactivateFn func(ctx context.Context, id int64) error
 	hardDeleteFn func(ctx context.Context, id int64) error
+	getTypesFn func(ctx context.Context) ([]string, error)
 	setPriceFn   func(ctx context.Context, spaceType string, price float64) error
 }
 
@@ -40,6 +41,12 @@ func (m *mockSpaceService) GetAll(ctx context.Context) ([]domain.Space, error) {
 		return m.getAllFn(ctx)
 	}
 	return nil, nil
+}
+func (m *mockSpaceService) GetTypes(ctx context.Context) ([]string, error) {
+	if m.getTypesFn != nil {
+		return m.getTypesFn(ctx)
+	}
+	return []string{}, nil
 }
 func (m *mockSpaceService) GetByID(ctx context.Context, id int64) (*domain.Space, error) {
 	if m.getByIDFn != nil {
@@ -90,6 +97,7 @@ func newSpaceRouter(svc spaceServiceI) *gin.Engine {
 	r := gin.New()
 	ctrl := NewSpaceController(svc)
 	r.GET("/spaces", ctrl.GetAll)
+	r.GET("/space-types", ctrl.GetTypes)
 	r.GET("/spaces/:id", ctrl.GetByID)
 	r.GET("/spaces/:id/slots", ctrl.GetSlots)
 	r.POST("/spaces", ctrl.Create)
@@ -295,5 +303,36 @@ func TestSpaceController_AnotherPriceForOneSpaceIsAConflict(t *testing.T) {
 		if w.Code != http.StatusConflict {
 			t.Errorf("%s: got %d, want 409: %s", req.Method, w.Code, w.Body)
 		}
+	}
+}
+
+// --- GetTypes ---
+
+func TestSpaceController_GetTypes(t *testing.T) {
+	tests := []struct {
+		name     string
+		types    []string
+		err      error
+		wantCode int
+		wantBody string
+	}{
+		{"with spaces", []string{"cancha_padel", "quincho"}, nil, http.StatusOK, `["cancha_padel","quincho"]`},
+		{"without spaces", []string{}, nil, http.StatusOK, `[]`},
+		{"database down", nil, errors.New("db down"), http.StatusInternalServerError, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newSpaceRouter(&mockSpaceService{
+				getTypesFn: func(context.Context) ([]string, error) { return tt.types, tt.err },
+			})
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/space-types", nil))
+			if w.Code != tt.wantCode {
+				t.Fatalf("got %d, want %d", w.Code, tt.wantCode)
+			}
+			if tt.wantBody != "" && w.Body.String() != tt.wantBody {
+				t.Errorf("got body %s, want %s", w.Body.String(), tt.wantBody)
+			}
+		})
 	}
 }

@@ -16,6 +16,7 @@ import (
 type spaceServiceI interface {
 	Create(ctx context.Context, name, spaceType string, description *string, pricePerSlot *float64) (int64, error)
 	GetAll(ctx context.Context) ([]domain.Space, error)
+	GetTypes(ctx context.Context) ([]string, error)
 	GetByID(ctx context.Context, id int64) (*domain.Space, error)
 	GetSlots(ctx context.Context, spaceID int64, date string) ([]domain.SpaceSlot, error)
 	CreateSlot(ctx context.Context, spaceID int64, label string, description *string, startTime, endTime *string) (int64, error)
@@ -85,6 +86,17 @@ func (h *SpaceController) GetAll(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, response)
+}
+
+// GetTypes godoc
+// GET /space-types
+func (h *SpaceController) GetTypes(c *gin.Context) {
+	types, err := h.spaceService.GetTypes(c.Request.Context())
+	if err != nil {
+		respondInternalError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, types)
 }
 
 // GetByID godoc

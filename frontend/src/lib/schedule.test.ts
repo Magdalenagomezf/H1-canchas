@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstDay, uniqueTypes, restoreSelection, slugOfType, timeRange, typeOfSlug } from './schedule';
+import { firstDay, uniqueTypes, restoreSelection, slotText, slugOfType, timeRange, typeOfSlug } from './schedule';
 
 const slot = (start_time: string, end_time: string, available = true) => ({
   label: 'x', start_time, end_time, available,
@@ -60,5 +60,12 @@ describe('uniqueTypes', () => {
   it('lists each type once, in a fixed order', () => {
     expect(uniqueTypes(['quincho', 'cancha_padel', 'quincho'])).toEqual(['cancha_padel', 'quincho']);
     expect(uniqueTypes(undefined)).toEqual([]);
+  });
+});
+
+describe('slotText', () => {
+  it('says the time, or the name of a slot without one', () => {
+    expect(slotText({ id: 1, label: 'Noche', start_time: '20:00:00', end_time: '21:00:00' })).toBe('20:00 a 21:00');
+    expect(slotText({ id: 1, label: 'Noche', start_time: null })).toBe('Noche');
   });
 });

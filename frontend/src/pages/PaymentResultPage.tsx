@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { motion, useReducedMotion } from 'framer-motion';
 import { getBooking } from '../api/bookings';
 import { cn } from '@/lib/utils';
+import { AccountPage } from '@/components/AccountPage';
 import { buttonVariants } from '@/components/ui/button';
 import { LandingFooter } from '@/components/landing/LandingFooter';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
-import { LandingNav } from '@/components/landing/LandingNav';
-import { LightLine } from '@/components/landing/LightLine';
-import { SectionLabel } from '@/components/landing/SectionLabel';
 import { formatPrice } from '@/components/landing/spaceHelpers';
-import { CONTAINER, EASE, MONO, PAGE_TITLE, SUBTITLE } from '@/components/landing/ui';
+import { longDay } from '@/components/schedule/longDay';
+import { SPACE_IMAGES } from '@/components/spaceMeta';
+import { slotText } from '@/lib/schedule';
 
 const MAX_WAIT_MS = 30_000;
 const POLL_INTERVAL_MS = 3000;
@@ -19,8 +18,6 @@ const POLL_INTERVAL_MS = 3000;
 export default function PaymentResultPage() {
   const { bookingId } = useParams<{ bookingId: string }>();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const reduce = useReducedMotion();
   const mpStatus = searchParams.get('status');
   const [startedAt] = useState(() => Date.now());
   const [waitExpired, setWaitExpired] = useState(false);
@@ -30,7 +27,7 @@ export default function PaymentResultPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  const { data: booking } = useQuery({
+  const { data: booking, isError } = useQuery({
     queryKey: ['booking', bookingId],
     queryFn: () => getBooking(Number(bookingId)),
     enabled: !!bookingId,
@@ -46,110 +43,62 @@ export default function PaymentResultPage() {
   const isRejected = mpStatus === 'rejected' && !isPaid;
   const timedOut = !isPaid && !isRejected && waitExpired;
 
-  const title = isPaid ? 'Pago aprobado' : isRejected ? 'Pago rechazado' : 'Pago pendiente';
-  const heading = isPaid
+  const isWaiting = !isPaid && !isRejected && !timedOut;
+
+  const title = isPaid
     ? '¡Pago confirmado!'
     : isRejected
     ? 'El pago no se pudo procesar'
-    : 'Confirmando tu pago...';
+    : timedOut
+    ? 'Tu pago está en camino'
+    : 'Confirmando tu pago';
   const body = isPaid
     ? 'Tu seña quedó registrada y la reserva está confirmada.'
     : isRejected
     ? 'Podés reintentar el pago desde "Mis reservas".'
     : timedOut
     ? 'Está tardando más de lo normal. Revisá el estado en "Mis reservas" en unos minutos.'
-    : 'Mercado Pago nos avisa apenas se acredite. Puede tardar unos segundos.';
+    : 'Mercado Pago nos avisa apenas se acredite. Puede tardar unos segundos y esta página se actualiza sola.';
 
-  const y = reduce ? 0 : 12;
-  const row = 'flex items-baseline justify-between gap-6 border-t border-paper/10 py-3';
+  const row = 'flex items-baseline justify-between gap-6 border-b border-paper/15 py-4';
+  const photo = booking ? SPACE_IMAGES[booking.space.type][0] : isError ? undefined : null;
 
   return (
-    <div className="landing">
-      <div className="on-dark min-h-[100svh] bg-night text-paper">
-        <LandingNav solid />
+    <AccountPage title={title} photo={photo} footer={<LandingFooter />}>
+      <p role="status" className="flex items-baseline gap-3 text-lg leading-relaxed">
+        {isWaiting && (
+          <span aria-hidden="true" className="size-2 shrink-0 -translate-y-0.5 animate-pulse bg-light motion-reduce:animate-none" />
+        )}
+        {body}
+      </p>
 
-        <main className="relative pt-16 md:pt-20">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-16 h-[160px] bg-gradient-to-b from-light/10 to-transparent md:top-20 md:h-[200px]"
-          />
-          <LightLine className="absolute inset-x-0 top-16 md:top-20" delay={0.3} />
+      {booking && (
+        <div className="mt-9">
+          <div aria-hidden="true" className="light-line h-[2px]" />
+          <p className="mt-6 font-title text-[clamp(1.75rem,3vw,2.5rem)] font-light leading-tight tracking-[-0.01em]">
+            {longDay(booking.booking_date)}
+          </p>
+          <dl className="mt-5 border-t border-paper/15 tabular-nums">
+            <div className={row}>
+              <dt className="text-concrete">{SPACE_TYPE_LABEL[booking.space.type]}</dt>
+              <dd>{slotText(booking.slot)}</dd>
+            </div>
+            <div className={row}>
+              <dt className="text-concrete">Seña</dt>
+              <dd>${formatPrice(booking.deposit_amount)}</dd>
+            </div>
+          </dl>
+        </div>
+      )}
 
-          <div className={cn(CONTAINER, 'relative pb-20 pt-14 md:pb-28 md:pt-20 lg:pb-32')}>
-            <SectionLabel number="H1" label="Pago" />
-
-            <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>
-              <motion.span
-                className="block"
-                initial={{ opacity: 0, y: reduce ? 0 : 28 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, ease: EASE, delay: 0.15 }}
-              >
-                {title}
-              </motion.span>
-            </h1>
-
-            <motion.div
-              className="mt-8 max-w-md"
-              initial={{ opacity: 0, y }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: EASE, delay: 0.35 }}
-              role="status"
-              aria-live="polite"
-            >
-              <p className={cn(SUBTITLE, 'flex items-center gap-3')}>
-                {!isPaid && !isRejected && !timedOut && (
-                  <span aria-hidden="true" className="size-2 shrink-0 animate-pulse bg-light motion-reduce:animate-none" />
-                )}
-                {heading}
-              </p>
-              <p className="mt-4 text-base leading-relaxed text-paper/85 md:text-lg">{body}</p>
-
-              {booking && (
-                <dl className={cn(MONO, 'mt-10 flex flex-col')}>
-                  <div className={row}>
-                    <dt className="text-concrete">Espacio</dt>
-                    <dd className="text-right text-paper">{SPACE_TYPE_LABEL[booking.space.type]}</dd>
-                  </div>
-                  <div className={row}>
-                    <dt className="text-concrete">Turno</dt>
-                    <dd className="text-right text-paper">{booking.slot.label}</dd>
-                  </div>
-                  <div className={cn(row, 'border-y')}>
-                    <dt className="text-concrete">Seña</dt>
-                    <dd className="text-right text-paper">${formatPrice(booking.deposit_amount)}</dd>
-                  </div>
-                </dl>
-              )}
-
-              <div className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10">
-                <button
-                  type="button"
-                  onClick={() => navigate('/mis-reservas')}
-                  className={cn(buttonVariants({ variant: 'court' }), 'h-14 justify-center px-8 text-base font-semibold')}
-                >
-                  Ver mis reservas
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/')}
-                  className={cn(buttonVariants({ variant: 'line' }), MONO, 'h-auto justify-center py-2 text-paper')}
-                >
-                  Volver al inicio
-                </button>
-              </div>
-
-              {!isPaid && !isRejected && !timedOut && (
-                <p className={cn(MONO, 'mt-6 normal-case tracking-normal text-concrete')}>
-                  Esta página se actualiza sola.
-                </p>
-              )}
-            </motion.div>
-          </div>
-        </main>
-
-        <LandingFooter />
+      <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
+        <Link to="/mis-reservas" className={cn(buttonVariants({ variant: 'court' }), 'h-[54px] px-7')}>
+          Ver mis reservas
+        </Link>
+        <Link to="/" className={cn(buttonVariants({ variant: 'line' }), 'h-11 text-base')}>
+          Volver al inicio
+        </Link>
       </div>
-    </div>
+    </AccountPage>
   );
 }

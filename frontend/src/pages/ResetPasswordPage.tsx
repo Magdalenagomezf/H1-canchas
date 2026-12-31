@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { checkResetToken, confirmPasswordReset } from '../api/auth';
 import { ApiError } from '../api/client';
-import { AuthShell, Field, FormFooter, PasswordInput } from '@/components/auth/AuthForm';
+import { AccountPage } from '@/components/AccountPage';
+import { BackToLogin, Field, FormFooter, PasswordInput } from '@/components/auth/AuthForm';
 import { buttonVariants } from '@/components/ui/button';
-import { MONO } from '@/components/landing/ui';
 import { newPasswordError, readResetToken } from '@/lib/passwordReset';
 import { cn } from '@/lib/utils';
 
@@ -124,11 +124,9 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <AuthShell lines={['Nueva', 'contraseña']} text="Elegí una contraseña nueva para tu cuenta">
+    <AccountPage hideAccountLink title="Nueva contraseña" text="Elegí una contraseña nueva para tu cuenta">
       {content}
-      <Link to="/login" className={cn(MONO, 'mt-10 inline-block text-concrete transition-colors hover:text-paper')}>
-        ← Volver a iniciar sesión
-      </Link>
-    </AuthShell>
+      <BackToLogin />
+    </AccountPage>
   );
 }

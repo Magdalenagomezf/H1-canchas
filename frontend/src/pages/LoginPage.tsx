@@ -7,17 +7,18 @@ import { login, loginWithGoogle, register } from '../api/auth';
 import { useAuth } from '../hooks/useAuth';
 import { GOOGLE_CLIENT_ID } from '@/lib/google';
 import type { PendingBooking } from '@/lib/schedule';
+import { AccountPage } from '@/components/AccountPage';
 import { Field, FormFooter, PasswordInput, inputClass } from '@/components/auth/AuthForm';
-import { LandingNav } from '@/components/landing/LandingNav';
-import { LightLine } from '@/components/landing/LightLine';
-import { SectionLabel } from '@/components/landing/SectionLabel';
-import { CONTAINER, EASE, GRID, MONO, PAGE_TITLE } from '@/components/landing/ui';
+import { EASE, MONO } from '@/components/landing/ui';
 import { cn } from '@/lib/utils';
 
 const TITLES = [
-  { lines: ['Ingresá'], text: 'Para reservar y ver tus reservas' },
-  { lines: ['Creá tu', 'cuenta'], text: 'Es gratis y lleva menos de un minuto' },
+  { title: 'Ingresá', text: 'Para reservar y ver tus reservas' },
+  { title: 'Creá tu cuenta', text: 'Es gratis y lleva menos de un minuto' },
 ] as const;
+
+/** The button of Google does not shrink on its own: on a phone, the screen without its margins. */
+const GOOGLE_WIDTH = String(Math.min(360, window.innerWidth - 48));
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -80,230 +81,171 @@ export default function LoginPage() {
   const googleErrorMessage = googleError ?? googleMutation.error?.message;
   const isPending = tab === 0 ? loginMutation.isPending : registerMutation.isPending;
 
-  const title = TITLES[tab];
+  const { title, text } = TITLES[tab];
   const y = reduce ? 0 : 12;
   const swap = { duration: 0.25, ease: EASE };
 
   return (
-    <div className="landing">
-      <div className="on-dark min-h-[100svh] bg-night text-paper">
-        <LandingNav solid hideAccountLink />
+    <AccountPage hideAccountLink title={title} text={text}>
+      <div role="tablist" aria-label="Acceso" className="mb-8 flex gap-7">
+        {(['Iniciar sesión', 'Registrarme'] as const).map((label, i) => (
+          <button
+            key={label}
+            type="button"
+            role="tab"
+            id={`auth-tab-${i}`}
+            aria-selected={tab === i}
+            aria-controls="auth-panel"
+            onClick={() => handleTabChange(i as 0 | 1)}
+            className={cn(
+              MONO,
+              'relative min-h-11 text-base transition-colors duration-300',
+              tab === i ? 'font-semibold text-paper' : 'text-concrete hover:text-paper',
+            )}
+          >
+            {label}
+            {tab === i && (
+              <motion.span
+                layoutId="auth-tab-led"
+                aria-hidden="true"
+                className="light-line absolute inset-x-0 bottom-1 h-[2px]"
+                transition={{ duration: reduce ? 0 : 0.35, ease: EASE }}
+              />
+            )}
+          </button>
+        ))}
+      </div>
 
-        <main className="relative pt-16 md:pt-20">
-          {/* Slab LED with its soft warm wash, same as the hero */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-16 h-[160px] bg-gradient-to-b from-light/10 to-transparent md:top-20 md:h-[200px]"
-          />
-          <LightLine className="absolute inset-x-0 top-16 md:top-20" delay={0.3} />
-
-          <div className={cn(CONTAINER, GRID, 'relative py-14 md:py-20 lg:min-h-[calc(100svh-5rem)] lg:items-center lg:py-24')}>
-            <div className="col-span-12 lg:col-span-6">
-              <SectionLabel number="H1" label="Acceso" />
-
-              <h1
-                key={tab}
-                className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}
-              >
-                {title.lines.map((line, i) => (
-                  <motion.span
-                    key={line}
-                    className="block"
-                    initial={{ opacity: 0, y: reduce ? 0 : 28 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.7, ease: EASE, delay: 0.15 + i * 0.08 }}
-                  >
-                    {line}
-                  </motion.span>
-                ))}
-              </h1>
-              <motion.p
-                key={`sub-${tab}`}
-                className="mt-6 max-w-md text-base leading-relaxed text-paper/85 md:text-lg"
-                initial={{ opacity: 0, y }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, ease: EASE, delay: 0.35 }}
-              >
-                {title.text}
-              </motion.p>
-            </div>
-
-            <motion.div
-              className="col-span-12 mt-14 lg:col-span-5 lg:col-start-8 lg:mt-0"
+      <div id="auth-panel" role="tabpanel" aria-labelledby={`auth-tab-${tab}`}>
+        <AnimatePresence mode="wait">
+          {tab === 0 ? (
+            <motion.form
+              key="login"
               initial={{ opacity: 0, y }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: EASE, delay: 0.3 }}
+              exit={{ opacity: 0, y: -y }}
+              transition={swap}
+              onSubmit={(e) => { e.preventDefault(); loginMutation.mutate(); }}
+              className="flex flex-col gap-8"
             >
-              <div role="tablist" aria-label="Acceso" className="mb-10 flex gap-8">
-                {(['Iniciar sesión', 'Registrarme'] as const).map((label, i) => (
-                  <button
-                    key={label}
-                    type="button"
-                    role="tab"
-                    id={`auth-tab-${i}`}
-                    aria-selected={tab === i}
-                    aria-controls="auth-panel"
-                    onClick={() => handleTabChange(i as 0 | 1)}
-                    className={cn(
-                      MONO,
-                      'relative pb-3 transition-colors duration-300',
-                      tab === i ? 'text-paper' : 'text-concrete hover:text-paper',
-                    )}
-                  >
-                    {label}
-                    {tab === i && (
-                      <motion.span
-                        layoutId="auth-tab-led"
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-[2px] light-line"
-                        transition={{ duration: reduce ? 0 : 0.35, ease: EASE }}
-                      />
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              <div id="auth-panel" role="tabpanel" aria-labelledby={`auth-tab-${tab}`}>
-                <AnimatePresence mode="wait">
-                  {tab === 0 ? (
-                    <motion.form
-                      key="login"
-                      initial={{ opacity: 0, y }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -y }}
-                      transition={swap}
-                      onSubmit={(e) => { e.preventDefault(); loginMutation.mutate(); }}
-                      className="flex flex-col gap-8"
-                    >
-                      <Field id="login-phone" label="Teléfono">
-                        <input
-                          id="login-phone"
-                          type="tel"
-                          autoComplete="tel"
-                          value={loginPhone}
-                          onChange={(e) => setLoginPhone(e.target.value)}
-                          required
-                          className={inputClass}
-                        />
-                      </Field>
-                      <Field id="login-password" label="Contraseña">
-                        <PasswordInput
-                          id="login-password"
-                          value={loginPassword}
-                          onChange={setLoginPassword}
-                          show={showLoginPass}
-                          onToggle={() => setShowLoginPass((v) => !v)}
-                        />
-                        <Link
-                          to="/recuperar-contrasena"
-                          className={cn(MONO, 'mt-2 self-end normal-case tracking-normal text-concrete transition-colors hover:text-paper')}
-                        >
-                          ¿Olvidaste tu contraseña?
-                        </Link>
-                      </Field>
-                      <FormFooter error={error} isPending={isPending} idle="Ingresar" pending="Ingresando..." />
-                    </motion.form>
-                  ) : (
-                    <motion.form
-                      key="register"
-                      initial={{ opacity: 0, y }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -y }}
-                      transition={swap}
-                      onSubmit={(e) => { e.preventDefault(); registerMutation.mutate(); }}
-                      className="flex flex-col gap-8"
-                    >
-                      <Field id="reg-name" label="Nombre completo">
-                        <input
-                          id="reg-name"
-                          type="text"
-                          autoComplete="name"
-                          value={regName}
-                          onChange={(e) => setRegName(e.target.value)}
-                          required
-                          className={inputClass}
-                        />
-                      </Field>
-                      <Field id="reg-phone" label="Teléfono">
-                        <input
-                          id="reg-phone"
-                          type="tel"
-                          autoComplete="tel"
-                          value={regPhone}
-                          onChange={(e) => setRegPhone(e.target.value)}
-                          required
-                          className={inputClass}
-                        />
-                      </Field>
-                      <Field id="reg-email" label="Email">
-                        <input
-                          id="reg-email"
-                          type="email"
-                          autoComplete="email"
-                          value={regEmail}
-                          onChange={(e) => setRegEmail(e.target.value)}
-                          required
-                          className={inputClass}
-                        />
-                      </Field>
-                      <Field id="reg-password" label="Contraseña">
-                        <PasswordInput
-                          id="reg-password"
-                          value={regPassword}
-                          onChange={setRegPassword}
-                          show={showRegPass}
-                          onToggle={() => setShowRegPass((v) => !v)}
-                        />
-                      </Field>
-                      <FormFooter error={error} isPending={isPending} idle="Crear cuenta" pending="Creando cuenta..." />
-                    </motion.form>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {GOOGLE_CLIENT_ID && (
-                <div className="mt-10 flex flex-col gap-4">
-                  <div className="flex items-center gap-4" aria-hidden="true">
-                    <span className="h-px flex-1 bg-paper/15" />
-                    <span className={cn(MONO, 'text-concrete')}>o</span>
-                    <span className="h-px flex-1 bg-paper/15" />
-                  </div>
-                  {/* The component (not the useGoogleLogin hook) returns an ID token, which is what the backend verifies. */}
-                  <GoogleLogin
-                    containerProps={{ className: 'flex justify-center' }}
-                    onSuccess={({ credential }) => {
-                      setGoogleError(null);
-                      if (credential) googleMutation.mutate(credential);
-                      else setGoogleError('No se pudo iniciar sesión con Google');
-                    }}
-                    onError={() => setGoogleError('No se pudo iniciar sesión con Google')}
-                    text={tab === 0 ? 'signin_with' : 'signup_with'}
-                    theme="filled_black"
-                    shape="rectangular"
-                    size="large"
-                    width="360"
-                  />
-                  {googleMutation.isPending && (
-                    <p className={cn(MONO, 'normal-case tracking-normal text-concrete')}>Ingresando con Google...</p>
-                  )}
-                  {googleErrorMessage && (
-                    <p role="alert" className={cn(MONO, 'normal-case tracking-normal text-red-300')}>
-                      {googleErrorMessage}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <Link
-                to="/"
-                className={cn(MONO, 'mt-10 inline-block text-concrete transition-colors hover:text-paper')}
-              >
-                ← Volver al inicio
-              </Link>
-            </motion.div>
-          </div>
-        </main>
+              <Field id="login-phone" label="Teléfono">
+                <input
+                  id="login-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={loginPhone}
+                  onChange={(e) => setLoginPhone(e.target.value)}
+                  required
+                  className={inputClass}
+                />
+              </Field>
+              <Field id="login-password" label="Contraseña">
+                <PasswordInput
+                  id="login-password"
+                  value={loginPassword}
+                  onChange={setLoginPassword}
+                  show={showLoginPass}
+                  onToggle={() => setShowLoginPass((v) => !v)}
+                />
+                <Link
+                  to="/recuperar-contrasena"
+                  className={cn(MONO, 'inline-flex min-h-11 items-center self-end text-concrete transition-colors hover:text-paper')}
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </Field>
+              <FormFooter error={error} isPending={isPending} idle="Ingresar" pending="Ingresando..." />
+            </motion.form>
+          ) : (
+            <motion.form
+              key="register"
+              initial={{ opacity: 0, y }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -y }}
+              transition={swap}
+              onSubmit={(e) => { e.preventDefault(); registerMutation.mutate(); }}
+              className="flex flex-col gap-8"
+            >
+              <Field id="reg-name" label="Nombre completo">
+                <input
+                  id="reg-name"
+                  type="text"
+                  autoComplete="name"
+                  value={regName}
+                  onChange={(e) => setRegName(e.target.value)}
+                  required
+                  className={inputClass}
+                />
+              </Field>
+              <Field id="reg-phone" label="Teléfono">
+                <input
+                  id="reg-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={regPhone}
+                  onChange={(e) => setRegPhone(e.target.value)}
+                  required
+                  className={inputClass}
+                />
+              </Field>
+              <Field id="reg-email" label="Email">
+                <input
+                  id="reg-email"
+                  type="email"
+                  autoComplete="email"
+                  value={regEmail}
+                  onChange={(e) => setRegEmail(e.target.value)}
+                  required
+                  className={inputClass}
+                />
+              </Field>
+              <Field id="reg-password" label="Contraseña">
+                <PasswordInput
+                  id="reg-password"
+                  value={regPassword}
+                  onChange={setRegPassword}
+                  show={showRegPass}
+                  onToggle={() => setShowRegPass((v) => !v)}
+                />
+              </Field>
+              <FormFooter error={error} isPending={isPending} idle="Crear cuenta" pending="Creando cuenta..." />
+            </motion.form>
+          )}
+        </AnimatePresence>
       </div>
-    </div>
+
+      {GOOGLE_CLIENT_ID && (
+        <div className="mt-10 flex flex-col gap-4">
+          <div className="flex items-center gap-4" aria-hidden="true">
+            <span className="h-px flex-1 bg-paper/15" />
+            <span className={cn(MONO, 'text-concrete')}>o</span>
+            <span className="h-px flex-1 bg-paper/15" />
+          </div>
+          {/* The component (not the useGoogleLogin hook) returns an ID token, which is what the backend verifies. */}
+          <GoogleLogin
+            containerProps={{ className: 'flex justify-center' }}
+            onSuccess={({ credential }) => {
+              setGoogleError(null);
+              if (credential) googleMutation.mutate(credential);
+              else setGoogleError('No se pudo iniciar sesión con Google');
+            }}
+            onError={() => setGoogleError('No se pudo iniciar sesión con Google')}
+            text={tab === 0 ? 'signin_with' : 'signup_with'}
+            theme="filled_black"
+            shape="rectangular"
+            size="large"
+            width={GOOGLE_WIDTH}
+          />
+          {googleMutation.isPending && (
+            <p className={cn(MONO, 'text-concrete')}>Ingresando con Google...</p>
+          )}
+          {googleErrorMessage && (
+            <p role="alert" className={cn(MONO, 'text-red-300')}>
+              {googleErrorMessage}
+            </p>
+          )}
+        </div>
+      )}
+    </AccountPage>
   );
 }

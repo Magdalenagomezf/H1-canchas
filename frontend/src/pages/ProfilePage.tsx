@@ -1,44 +1,23 @@
-import { useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { getMe, updateMe, type UpdateMePayload } from '../api/users';
 import { useAuth } from '../hooks/useAuth';
 import type { User } from '../types';
+import { AccountPage } from '@/components/AccountPage';
+import { Field, inputClass } from '@/components/auth/AuthForm';
 import { buttonVariants } from '@/components/ui/button';
-import { LandingNav } from '@/components/landing/LandingNav';
-import { LightLine } from '@/components/landing/LightLine';
-import { SectionLabel } from '@/components/landing/SectionLabel';
-import { CONTAINER, GRID, MONO, PAGE_TITLE } from '@/components/landing/ui';
+import { MONO } from '@/components/landing/ui';
 import { cn } from '@/lib/utils';
 import { fieldOfError, safeNext, type ProfileField } from '@/lib/profile';
 import type { PendingBooking } from '@/lib/schedule';
-
-const inputClass =
-  'w-full border-0 border-b border-paper/25 bg-transparent py-3 text-lg text-paper placeholder:text-paper/30 outline-none transition-colors duration-300 focus:border-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper';
-
 
 export interface ProfileLocationState {
   /** Message shown above the form, e.g. why the user was sent here. */
   notice?: string;
   /** Booking selection to restore when returning to `next`. */
   pendingBooking?: PendingBooking;
-}
-
-function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={cn(MONO, 'text-concrete')}>
-        {label}
-      </label>
-      {children}
-      {error && (
-        <p id={`${id}-error`} role="alert" className={cn(MONO, 'mt-1 normal-case tracking-normal text-red-300')}>
-          {error}
-        </p>
-      )}
-    </div>
-  );
 }
 
 function ProfileForm({ me }: { me: User }) {
@@ -144,12 +123,12 @@ function ProfileForm({ me }: { me: User }) {
       </Field>
 
       {errorMessage && !errorField && (
-        <p role="alert" className={cn(MONO, 'normal-case tracking-normal text-red-300')}>
+        <p role="alert" className={cn(MONO, 'text-red-300')}>
           {errorMessage}
         </p>
       )}
       {saved && (
-        <p role="status" className={cn(MONO, 'normal-case tracking-normal text-concrete')}>
+        <p role="status" className={cn(MONO, 'text-concrete')}>
           Cambios guardados
         </p>
       )}
@@ -173,42 +152,18 @@ export default function ProfilePage() {
   const { data: me, isLoading, error } = useQuery({ queryKey: ['me'], queryFn: getMe });
 
   return (
-    <div className="landing">
-      <div className="on-dark min-h-[100svh] bg-night text-paper">
-        <LandingNav solid />
-
-        <main className="relative pt-16 md:pt-20">
-          <LightLine className="absolute inset-x-0 top-16 md:top-20" delay={0.3} />
-
-          <div className={cn(CONTAINER, GRID, 'relative py-14 md:py-20 lg:items-start lg:py-24')}>
-            <div className="col-span-12 lg:col-span-6">
-              <SectionLabel number="H1" label="Cuenta" />
-              <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>Mi perfil</h1>
-              <p className="mt-6 max-w-md text-base leading-relaxed text-paper/85 md:text-lg">
-                Tus datos de contacto. Usamos el teléfono para avisarte sobre tus reservas.
-              </p>
-            </div>
-
-            <div className="col-span-12 mt-14 lg:col-span-5 lg:col-start-8 lg:mt-0">
-              {isLoading && (
-                <p aria-busy="true" className={cn(MONO, 'text-concrete')}>
-                  Cargando...
-                </p>
-              )}
-              {error && (
-                <p role="alert" className={cn(MONO, 'normal-case tracking-normal text-red-300')}>
-                  {error.message}
-                </p>
-              )}
-              {me && <ProfileForm me={me} />}
-
-              <Link to="/" className={cn(MONO, 'mt-10 inline-block text-concrete transition-colors hover:text-paper')}>
-                ← Volver al inicio
-              </Link>
-            </div>
-          </div>
-        </main>
-      </div>
-    </div>
+    <AccountPage title="Mi perfil" text="Usamos el teléfono para avisarte sobre tus reservas.">
+      {isLoading && (
+        <p aria-busy="true" className="text-concrete">
+          Cargando...
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-red-300">
+          {error.message}
+        </p>
+      )}
+      {me && <ProfileForm me={me} />}
+    </AccountPage>
   );
 }

@@ -54,11 +54,11 @@ describe('paymentSummary', () => {
   });
 
   it('shows what is left after the deposit', () => {
-    expect(paymentSummary(booking())).toBe('Seña paga · falta $8.500');
+    expect(paymentSummary(booking())).toBe('Seña paga, falta $8.500');
   });
 
-  it('shows the full amount when nothing is paid', () => {
-    expect(paymentSummary(booking({ deposit_status: 'unpaid' }))).toBe('Sin pagar · $10.000');
+  it('says when nothing is paid', () => {
+    expect(paymentSummary(booking({ deposit_status: 'unpaid' }))).toBe('Sin pagar');
   });
 
   it('shows nothing for a cancelled booking', () => {

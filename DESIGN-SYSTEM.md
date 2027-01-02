@@ -50,7 +50,7 @@ Sin dorado y sin verde en la interfaz. Degradados solo para oscurecer detrás de
 
 **Login, contraseña, perfil, Mis reservas y pago:** el mismo armado que horarios, con una foto en lugar del 3D: imagen y título a la izquierda (arriba en celular) y el contenido al lado. Sin cartel "H1/" encima del título.
 
-**Panel:** mismos colores, letra y botones, sin foto ni 3D.
+**Panel:** mismos colores, letra y botones, sin foto ni 3D. Cada sección abre con su título y sus acciones (`PanelHeader`), las listas son filas que en el celular se apilan, y todo lo que no se puede deshacer pide confirmación (`ConfirmDialog`).
 
 ## Lo que NO va
 - Decir cuántas canchas o quinchos hay, en ninguna parte. Tampoco "quedan 2" en un turno: está libre o está tachado.

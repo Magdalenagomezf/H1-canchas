@@ -1,108 +1,122 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { getMyBookings, cancelBooking } from '../api/bookings';
+import { generatePreference } from '../api/payments';
 import type { BookingDetail, BookingStatus } from '../types';
 import { SPACE_TYPE_LABEL } from '../components/landing/content';
 import { ModalPortal } from '../components/ModalPortal';
-import { slugOfType } from '@/lib/schedule';
+import { AccountPage } from '@/components/AccountPage';
+import { toArgISO } from '@/lib/dates';
+import { pastStatus, splitBookings } from '@/lib/myBookings';
+import { slotText } from '@/lib/schedule';
+import { retryWhileWakingUp, wakeUpDelay } from '@/lib/wakeUp';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 import { LandingFooter } from '@/components/landing/LandingFooter';
-import { LandingNav } from '@/components/landing/LandingNav';
 import { LightLine } from '@/components/landing/LightLine';
-import { SectionLabel } from '@/components/landing/SectionLabel';
 import { formatPrice } from '@/components/landing/spaceHelpers';
-import { CONTAINER, EASE, MONO, PAGE_TITLE, SUBTITLE } from '@/components/landing/ui';
+import { EASE, MONO, SUBTITLE } from '@/components/landing/ui';
+import { depositNotice } from '@/components/schedule/depositNotice';
+import { longDay } from '@/components/schedule/longDay';
 
-const STATUS_CONFIG: Record<BookingStatus, { label: string; dot: string; text: string }> = {
-  pending:   { label: 'Pendiente',  dot: 'bg-light',    text: 'text-light' },
-  confirmed: { label: 'Confirmada', dot: 'bg-paper',    text: 'text-paper' },
-  cancelled: { label: 'Cancelada',  dot: 'bg-concrete', text: 'text-concrete' },
-  completed: { label: 'Completada', dot: 'bg-concrete', text: 'text-concrete' },
+const CLOCK_MS = 10_000;
+
+/** How each status reads. An upcoming booking that is pending only lacks its deposit. */
+const STATUS: Record<BookingStatus, { label: string; dot: string }> = {
+  pending:   { label: 'Falta pagar la seña', dot: 'bg-light' },
+  confirmed: { label: 'Confirmada',          dot: 'bg-paper' },
+  completed: { label: 'Completada',          dot: 'bg-concrete' },
+  cancelled: { label: 'Cancelada',           dot: 'bg-concrete' },
+  expired:   { label: 'Cancelada: no se pagó la seña', dot: 'bg-concrete' },
 };
 
-function formatDate(iso: string) {
-  return new Date(iso + 'T12:00:00').toLocaleDateString('es-AR', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  });
+/** With the year only when it is an old one. */
+function dayText(iso: string, today: string) {
+  const year = iso.slice(0, 4);
+  return longDay(iso) + (year < today.slice(0, 4) ? ` de ${year}` : '');
 }
 
-function BookingRow({
-  booking,
-  onCancel,
-  muted = false,
-}: {
-  booking: BookingDetail;
-  onCancel: (b: BookingDetail) => void;
-  muted?: boolean;
-}) {
-  const navigate = useNavigate();
-  const reduce = useReducedMotion();
-  const status = STATUS_CONFIG[booking.status];
-  const canCancel = booking.status === 'pending' || booking.status === 'confirmed';
-
+/** Goes to Mercado Pago to pay the deposit, with the same payment as when booking. */
+function PayDeposit({ booking }: { booking: BookingDetail }) {
+  const queryClient = useQueryClient();
+  const pay = useMutation({
+    mutationFn: () => generatePreference(booking.id, 'deposit'),
+    onSuccess: ({ sandbox_init_point }) => window.location.assign(sandbox_init_point),
+    // It may have been cancelled or paid meanwhile: the list tells
+    onError: () => queryClient.invalidateQueries({ queryKey: ['my-bookings'] }),
+  });
   return (
-    <motion.li
-      layout
-      initial={{ opacity: 0, y: reduce ? 0 : 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.4, ease: EASE }}
-      className="flex flex-col gap-5 border-t border-paper/10 py-8 last:border-b md:flex-row md:items-start md:justify-between md:gap-10"
-    >
-      <div className="min-w-0">
-        <h3
-          className={cn(
-            SUBTITLE,
-            muted ? 'text-paper/70' : 'text-paper',
-          )}
-        >
-          {SPACE_TYPE_LABEL[booking.space.type]}
-        </h3>
-        <p className={cn(MONO, 'mt-4 text-paper')}>
-          <span className="inline-block first-letter:uppercase">{formatDate(booking.booking_date)}</span>
-          <span className="text-concrete"> · </span>
-          {booking.slot.label}
-          <span className="text-concrete"> · </span>${formatPrice(booking.total_price)}
+    <div className="mt-5">
+      <p className="border-l-2 border-light pl-4 leading-relaxed">{depositNotice(booking.expires_at)}</p>
+      {pay.isError && (
+        <p role="alert" className="mt-3 text-red-300">
+          No pudimos abrir el pago. Probá de nuevo.
         </p>
-        <p className={cn(MONO, 'mt-3 flex items-center gap-2', status.text)}>
-          <span aria-hidden="true" className={cn('inline-block size-1.5 shrink-0', status.dot)} />
+      )}
+      <button
+        type="button"
+        onClick={() => pay.mutate()}
+        disabled={pay.isPending}
+        className={cn(buttonVariants({ variant: 'court' }), 'mt-5 h-[50px] gap-3 px-6 max-sm:w-full')}
+      >
+        {pay.isPending ? 'Abriendo el pago...' : `Pagar la seña de $${formatPrice(booking.deposit_amount)}`}
+      </button>
+    </div>
+  );
+}
+
+function UpcomingBooking({ booking, today, onCancel }: { booking: BookingDetail; today: string; onCancel: () => void }) {
+  const status = STATUS[booking.status];
+  return (
+    <motion.li layout="position" exit={{ opacity: 0 }} transition={{ duration: 0.35, ease: EASE }} className="border-t border-paper/15 py-6">
+      <h3 className="font-title text-[clamp(1.75rem,2.6vw,2.25rem)] font-light leading-tight tracking-[-0.01em]">
+        {dayText(booking.booking_date, today)}
+      </h3>
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-6 text-lg tabular-nums">
+        <p>
+          {SPACE_TYPE_LABEL[booking.space.type]}, {slotText(booking.slot)}
+        </p>
+        <p>${formatPrice(booking.total_price)}</p>
+      </div>
+      <div className="mt-3 flex min-h-11 items-center justify-between gap-6">
+        <p className="flex items-center gap-2.5 text-concrete">
+          <span aria-hidden="true" className={cn('size-2 shrink-0', status.dot)} />
           {status.label}
         </p>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-8">
-        <button
-          type="button"
-          onClick={() => navigate(`/canchas/${slugOfType(booking.space.type)}`)}
-          className={cn(buttonVariants({ variant: 'line' }), MONO, 'h-auto py-1 text-concrete hover:text-paper')}
-        >
-          Ver horarios
+        <button type="button" onClick={onCancel} className={cn(buttonVariants({ variant: 'line' }), 'h-11 text-base')}>
+          Cancelar
         </button>
-        {canCancel && (
-          <button
-            type="button"
-            onClick={() => onCancel(booking)}
-            className={cn(buttonVariants({ variant: 'line' }), MONO, 'h-auto py-1 text-paper')}
-          >
-            Cancelar
-          </button>
-        )}
       </div>
+      {booking.status === 'pending' && <PayDeposit booking={booking} />}
     </motion.li>
+  );
+}
+
+function PastBooking({ booking, today }: { booking: BookingDetail; today: string }) {
+  return (
+    <li className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-paper/15 py-4 tabular-nums">
+      <div>
+        <h3>{dayText(booking.booking_date, today)}</h3>
+        <p className="mt-1 text-concrete">
+          {SPACE_TYPE_LABEL[booking.space.type]}, {slotText(booking.slot)}
+        </p>
+      </div>
+      <p className="text-concrete">{STATUS[pastStatus(booking.status)].label}</p>
+    </li>
   );
 }
 
 export default function MyBookingsPage() {
   const queryClient = useQueryClient();
-  const reduce = useReducedMotion();
   const [cancelTarget, setCancelTarget] = useState<BookingDetail | null>(null);
 
-  const { data: bookings, isLoading } = useQuery({
+  const { data: bookings, isPending, isFetching, refetch } = useQuery({
     queryKey: ['my-bookings'],
     queryFn: getMyBookings,
+    retry: retryWhileWakingUp,
+    retryDelay: wakeUpDelay,
   });
 
   const cancelMutation = useMutation({
@@ -112,106 +126,72 @@ export default function MyBookingsPage() {
       setCancelTarget(null);
     },
   });
+  const askToCancel = (booking: BookingDetail) => {
+    cancelMutation.reset();
+    setCancelTarget(booking);
+  };
 
-  const active = bookings?.filter((b) => b.status === 'pending' || b.status === 'confirmed') ?? [];
-  const past   = bookings?.filter((b) => b.status === 'cancelled' || b.status === 'completed') ?? [];
-
-  const y = reduce ? 0 : 12;
+  // Checks the time again every so often: an unpaid booking leaves the list when its time runs out
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), CLOCK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const today = toArgISO(now);
+  const { upcoming, past } = splitBookings(bookings ?? [], now);
 
   return (
-    <div className="landing">
-      <div className="on-dark min-h-[100svh] bg-night text-paper">
-        <LandingNav solid />
-
-        <main className="relative pt-16 md:pt-20">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-16 h-[160px] bg-gradient-to-b from-light/10 to-transparent md:top-20 md:h-[200px]"
-          />
-          <LightLine className="absolute inset-x-0 top-16 md:top-20" delay={0.3} />
-
-          <div className={cn(CONTAINER, 'relative pb-20 pt-14 md:pb-28 md:pt-20 lg:pb-32')}>
-            <SectionLabel number="H1" label="Mis reservas" />
-
-            <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>
-              <motion.span
-                className="block"
-                initial={{ opacity: 0, y: reduce ? 0 : 28 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, ease: EASE, delay: 0.15 }}
-              >
-                Mis reservas
-              </motion.span>
-            </h1>
-
-            <motion.div
-              className="mt-14 md:mt-20"
-              initial={{ opacity: 0, y }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: EASE, delay: 0.35 }}
-            >
-              {isLoading ? (
-                <div aria-busy="true" aria-label="Cargando reservas" className="flex flex-col gap-4">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="h-28 animate-pulse bg-graphite motion-reduce:animate-none" />
+    <AccountPage title="Mis reservas" footer={<LandingFooter />}>
+      {isPending ? (
+        <div aria-busy="true" aria-label="Cargando reservas" className="flex flex-col gap-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="h-32 animate-pulse bg-graphite motion-reduce:animate-none" />
+          ))}
+        </div>
+      ) : !bookings ? (
+        <div role="alert">
+          <h2 className={SUBTITLE}>No pudimos cargar tus reservas</h2>
+          <p className="mt-3 leading-relaxed text-concrete">Revisá tu conexión y probá de nuevo.</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className={cn(buttonVariants({ variant: 'court' }), 'mt-7 h-[54px] px-7')}
+          >
+            {isFetching ? 'Cargando...' : 'Probar de nuevo'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <section aria-labelledby="upcoming-title">
+            <h2 id="upcoming-title" className={SUBTITLE}>
+              {upcoming.length ? 'Próximas' : past.length ? 'No tenés turnos próximos' : 'Sin reservas todavía'}
+            </h2>
+            {upcoming.length ? (
+              <ul className="mt-5">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {upcoming.map((b) => (
+                    <UpcomingBooking key={b.id} booking={b} today={today} onCancel={() => askToCancel(b)} />
                   ))}
-                </div>
-              ) : !bookings?.length ? (
-                <div className="max-w-md">
-                  <p className={SUBTITLE}>
-                    Sin reservas todavía
-                  </p>
-                  <p className="mt-4 text-base leading-relaxed text-paper/85 md:text-lg">
-                    Elegí día y horario y reservá tu primer turno.
-                  </p>
-                  <a
-                    href="/canchas"
-                    className={cn(buttonVariants({ variant: 'court' }), 'mt-8 h-14 px-8 text-base font-semibold')}
-                  >
-                    Ver horarios
-                  </a>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-16 md:gap-20">
-                  {/* Active bookings */}
-                  {active.length > 0 && (
-                    <section aria-labelledby="active-bookings-title">
-                      <h2 id="active-bookings-title" className={cn(MONO, 'mb-6 text-paper')}>
-                        Próximas
-                        <span className="ml-3 text-concrete">{String(active.length).padStart(2, '0')}</span>
-                      </h2>
-                      <ul>
-                        <AnimatePresence mode="popLayout">
-                          {active.map((b) => (
-                            <BookingRow key={b.id} booking={b} onCancel={setCancelTarget} />
-                          ))}
-                        </AnimatePresence>
-                      </ul>
-                    </section>
-                  )}
+                </AnimatePresence>
+              </ul>
+            ) : (
+              <Link to="/canchas" className={cn(buttonVariants({ variant: 'court' }), 'mt-6 h-[54px] px-7')}>
+                Ver horarios
+              </Link>
+            )}
+          </section>
 
-                  {/* Past bookings */}
-                  {past.length > 0 && (
-                    <section aria-labelledby="past-bookings-title">
-                      <h2 id="past-bookings-title" className={cn(MONO, 'mb-6 text-concrete')}>
-                        Historial
-                        <span className="ml-3">{String(past.length).padStart(2, '0')}</span>
-                      </h2>
-                      <ul>
-                        {past.map((b) => (
-                          <BookingRow key={b.id} booking={b} onCancel={setCancelTarget} muted />
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-                </div>
-              )}
-            </motion.div>
-          </div>
-        </main>
-
-        <LandingFooter />
-      </div>
+          {past.length > 0 && (
+            <section aria-labelledby="past-title" className="mt-14">
+              <h2 id="past-title" className={SUBTITLE}>Anteriores</h2>
+              <ul className="mt-5">
+                {past.map((b) => <PastBooking key={b.id} booking={b} today={today} />)}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
 
       {/* Cancel dialog */}
       <AnimatePresence>
@@ -244,13 +224,13 @@ export default function MyBookingsPage() {
                   >
                     ¿Cancelar reserva?
                   </h3>
-                  <p className={cn(MONO, 'mt-6 text-concrete')}>
+                  <p className="mt-4 leading-relaxed text-concrete">
                     <span className="text-paper">{SPACE_TYPE_LABEL[cancelTarget.space.type]}</span>
-                    {' · '}
-                    <span>{formatDate(cancelTarget.booking_date)}</span>
+                    {', '}
+                    {dayText(cancelTarget.booking_date, today)}, {slotText(cancelTarget.slot)}
                   </p>
                   {cancelMutation.error && (
-                    <p role="alert" className={cn(MONO, 'mt-4 normal-case tracking-normal text-red-300')}>
+                    <p role="alert" className={cn(MONO, 'mt-4 text-red-300')}>
                       {cancelMutation.error.message}
                     </p>
                   )}
@@ -277,6 +257,6 @@ export default function MyBookingsPage() {
           </ModalPortal>
         )}
       </AnimatePresence>
-    </div>
+    </AccountPage>
   );
 }

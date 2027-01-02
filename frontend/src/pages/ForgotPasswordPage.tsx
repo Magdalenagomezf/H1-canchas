@@ -1,17 +1,15 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { requestPasswordReset } from '../api/auth';
-import { AuthShell, Field, FormFooter, inputClass } from '@/components/auth/AuthForm';
-import { MONO } from '@/components/landing/ui';
-import { cn } from '@/lib/utils';
+import { AccountPage } from '@/components/AccountPage';
+import { BackToLogin, Field, FormFooter, inputClass } from '@/components/auth/AuthForm';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const mutation = useMutation({ mutationFn: () => requestPasswordReset(email) });
 
   return (
-    <AuthShell lines={['Recuperá tu', 'contraseña']} text="Te mandamos un link a tu email para que elijas una nueva">
+    <AccountPage hideAccountLink title="Recuperá tu contraseña" text="Te mandamos un link a tu email para que elijas una nueva">
       {mutation.isSuccess ? (
         // Same text whether the email has an account or not: it must never
         // reveal which emails are registered. How long the link lasts is said
@@ -47,9 +45,7 @@ export default function ForgotPasswordPage() {
         </form>
       )}
 
-      <Link to="/login" className={cn(MONO, 'mt-10 inline-block text-concrete transition-colors hover:text-paper')}>
-        ← Volver a iniciar sesión
-      </Link>
-    </AuthShell>
+      <BackToLogin />
+    </AccountPage>
   );
 }

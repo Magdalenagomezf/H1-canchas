@@ -42,6 +42,7 @@ const STATUS_CONFIG: Record<BookingStatus, { label: string; dot: string; text: s
   confirmed: { label: 'Confirmada', dot: 'bg-paper',    text: 'text-paper' },
   cancelled: { label: 'Cancelada',  dot: 'bg-concrete', text: 'text-concrete' },
   completed: { label: 'Completada', dot: 'bg-concrete', text: 'text-concrete' },
+  expired:   { label: 'Vencida',    dot: 'bg-concrete', text: 'text-concrete' },
 };
 
 function formatDate(iso: string) {

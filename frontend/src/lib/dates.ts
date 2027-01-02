@@ -6,6 +6,11 @@ export function toArgISO(d: Date): string {
   return d.toLocaleDateString('en-CA', { timeZone: TZ });
 }
 
+/** Time in Argentina of an instant: "18:05". */
+export function argClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+}
+
 /** Minutes since midnight in Argentina for the given instant (default: now). */
 export function argMinutesOf(d: Date = new Date()): number {
   const [h, m] = d.toLocaleTimeString('en-GB', { timeZone: TZ, hour12: false }).split(':');

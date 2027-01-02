@@ -24,7 +24,7 @@ export interface TypeAvailability {
   slots: TypeSlot[];
 }
 
-export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed';
+export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'expired';
 
 export interface BookingSpaceInfo {
   id: number;

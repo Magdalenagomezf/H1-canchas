@@ -48,7 +48,9 @@ Sin dorado y sin verde en la interfaz. Degradados solo para oscurecer detrás de
 
 **Horarios:** el espacio en 3D y el selector al costado (abajo en celular), para elegir día y horario. Elegir una hora mueve la pelota.
 
-**Resto (login, Mis reservas, perfil, pago, panel):** mismos colores, letra y botones, sin 3D.
+**Login, contraseña, perfil, Mis reservas y pago:** el mismo armado que horarios, con una foto en lugar del 3D: imagen y título a la izquierda (arriba en celular) y el contenido al lado. Sin cartel "H1/" encima del título.
+
+**Panel:** mismos colores, letra y botones, sin foto ni 3D.
 
 ## Lo que NO va
 - Decir cuántas canchas o quinchos hay, en ninguna parte. Tampoco "quedan 2" en un turno: está libre o está tachado.

@@ -1,4 +1,4 @@
-import type { SpaceType, TypeSlot } from '../types';
+import type { BookingSlotInfo, SpaceType, TypeSlot } from '../types';
 import { isSlotPast, shiftDate, timeToMinutes } from './dates';
 
 /** A day and time chosen before logging in, kept to restore it on the way back. */
@@ -33,6 +33,10 @@ function clock(time: string): string {
 /** "18:00 a 19:00" */
 export const timeRange = (slot: { start_time: string; end_time: string }): string =>
   `${clock(slot.start_time)} a ${clock(slot.end_time)}`;
+
+/** The time of a booked slot, or its name when it has no time. */
+export const slotText = ({ label, start_time, end_time }: BookingSlotInfo): string =>
+  start_time && end_time ? timeRange({ start_time, end_time }) : label;
 
 /** The day to open on: today, or tomorrow once every time of today has started. */
 export function firstDay(todaySlots: TypeSlot[], today: string, nowMinutes: number): string {

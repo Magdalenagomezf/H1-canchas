@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { argClock } from '../src/lib/dates';
 import { timeRange } from '../src/lib/schedule';
 import {
   addExclusiveTime, argDay, bookingsOn, cleanupSpace, createSpace, loginAsAdmin, registerCustomer, TEST_PASSWORD,
@@ -134,4 +135,33 @@ test('while the server wakes up the page keeps trying and says it is loading', a
   await page.getByRole('group', { name: 'Seleccioná el día' }).getByRole('button').nth(1).click({ timeout: 15_000 });
   await expect(timeButton(page)).toBeEnabled({ timeout: 15_000 });
   await expect(page.getByText('Estamos cargando los horarios.')).toBeHidden();
+});
+
+test('a customer who left without paying the deposit can pay it from their bookings', async ({ page }) => {
+  const customer = await registerCustomer(`E2E Seña ${uniqueTag()}`);
+  await page.goto('/login');
+  await page.getByLabel('Teléfono').fill(customer.phone);
+  await page.getByLabel('Contraseña', { exact: true }).fill(customer.password);
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page).toHaveURL('/');
+
+  await chooseTomorrow(page);
+  const notice = page.getByText(/Tenés hasta las \d\d:\d\d para pagar la seña\. Si no la pagás, la reserva se cancela sola\./);
+  await expect(notice).toBeVisible();
+  const said = await notice.textContent();
+
+  await page.getByRole('link', { name: 'Mis reservas' }).first().click();
+  await expect(notice).toHaveText(said!);
+  // The booking is held for 20 minutes, told in Argentina time
+  const minutes = [18, 19, 20].map((m) => argClock(new Date(Date.now() + m * 60_000).toISOString()));
+  expect(minutes.some((time) => said!.includes(time))).toBe(true);
+
+  const pay = page.getByRole('button', { name: /^Pagar la seña de \$/ });
+  await page.route('**/bookings/*/payments', (route) => route.fulfill({ status: 502, json: { error: 'x' } }), { times: 1 });
+  await pay.click();
+  await expect(page.getByRole('alert')).toHaveText('No pudimos abrir el pago. Probá de nuevo.');
+
+  await page.route(FAKE_CHECKOUT, (route) => route.fulfill({ contentType: 'text/html', body: 'Mercado Pago' }));
+  await pay.click();
+  await expect(page).toHaveURL(FAKE_CHECKOUT);
 });

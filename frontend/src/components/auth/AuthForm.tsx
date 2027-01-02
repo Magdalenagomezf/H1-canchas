@@ -1,25 +1,28 @@
 import type { ReactNode } from 'react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { buttonVariants } from '@/components/ui/button';
-import { LandingNav } from '@/components/landing/LandingNav';
-import { LightLine } from '@/components/landing/LightLine';
-import { SectionLabel } from '@/components/landing/SectionLabel';
-import { CONTAINER, EASE, GRID, MONO, PAGE_TITLE } from '@/components/landing/ui';
+import { MONO } from '@/components/landing/ui';
 import { cn } from '@/lib/utils';
 
-// Form pieces shared by the login, forgot password and reset password pages.
+// Form pieces shared by the access pages and the profile.
 
 export const inputClass =
   'w-full border-0 border-b border-paper/25 bg-transparent py-3 text-lg text-paper placeholder:text-paper/30 outline-none transition-colors duration-300 focus:border-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper';
 
-export function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+/** Its input points to the error with `${id}-error`. */
+export function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className={cn(MONO, 'text-concrete')}>
         {label}
       </label>
       {children}
+      {error && (
+        <p id={`${id}-error`} role="alert" className={cn(MONO, 'mt-1 text-red-300')}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -95,60 +98,10 @@ export function FormFooter({
   );
 }
 
-/** Page frame of the access screens: title on the left, form on the right. */
-export function AuthShell({ lines, text, children }: { lines: readonly string[]; text: string; children: ReactNode }) {
-  const reduce = useReducedMotion();
-  const y = reduce ? 0 : 12;
-
+export function BackToLogin() {
   return (
-    <div className="landing">
-      <div className="on-dark min-h-[100svh] bg-night text-paper">
-        <LandingNav solid hideAccountLink />
-
-        <main className="relative pt-16 md:pt-20">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-16 h-[160px] bg-gradient-to-b from-light/10 to-transparent md:top-20 md:h-[200px]"
-          />
-          <LightLine className="absolute inset-x-0 top-16 md:top-20" delay={0.3} />
-
-          <div className={cn(CONTAINER, GRID, 'relative py-14 md:py-20 lg:min-h-[calc(100svh-5rem)] lg:items-center lg:py-24')}>
-            <div className="col-span-12 lg:col-span-6">
-              <SectionLabel number="H1" label="Acceso" />
-              <h1 className={cn(PAGE_TITLE, 'mt-10 md:mt-14')}>
-                {lines.map((line, i) => (
-                  <motion.span
-                    key={line}
-                    className="block"
-                    initial={{ opacity: 0, y: reduce ? 0 : 28 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.7, ease: EASE, delay: 0.15 + i * 0.08 }}
-                  >
-                    {line}
-                  </motion.span>
-                ))}
-              </h1>
-              <motion.p
-                className="mt-6 max-w-md text-base leading-relaxed text-paper/85 md:text-lg"
-                initial={{ opacity: 0, y }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, ease: EASE, delay: 0.35 }}
-              >
-                {text}
-              </motion.p>
-            </div>
-
-            <motion.div
-              className="col-span-12 mt-14 lg:col-span-5 lg:col-start-8 lg:mt-0"
-              initial={{ opacity: 0, y }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: EASE, delay: 0.3 }}
-            >
-              {children}
-            </motion.div>
-          </div>
-        </main>
-      </div>
-    </div>
+    <Link to="/login" className={cn(buttonVariants({ variant: 'line' }), 'mt-8 h-11 text-base')}>
+      Volver a iniciar sesión
+    </Link>
   );
 }

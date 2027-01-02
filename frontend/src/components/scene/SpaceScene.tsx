@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { SPACE_IMAGES } from '@/components/spaceMeta';
+import { SPACE_PHOTO } from '@/components/spaceMeta';
 import { hourOf } from '@/lib/daylight';
 import type { SpaceType } from '@/types';
 import { SceneHost } from './SceneHost';
@@ -27,7 +27,7 @@ export function SpaceScene({ type, startTime }: { type: SpaceType; startTime: st
   }, [scene, startTime, status]);
 
   if (status === 'photo') {
-    return <img src={SPACE_IMAGES[type][0]} alt="" className="absolute inset-0 h-full w-full object-cover" />;
+    return <img src={SPACE_PHOTO[type]} alt="" className="absolute inset-0 h-full w-full object-cover" />;
   }
   return <SceneHost hostRef={host} status={status} />;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { IMAGES } from '@/components/landing/content';
-import { SPACE_IMAGES } from '@/components/spaceMeta';
+import { SPACE_PHOTO } from '@/components/spaceMeta';
 import { SceneHost } from './SceneHost';
 import type { SceneType } from './sceneTypes';
 import type { StageOptions } from './stage';
@@ -30,7 +30,7 @@ export function ClubScene({ chosen, hovered, onPick }: ClubSceneProps) {
   useEffect(() => scene.current?.highlight(hovered), [scene, hovered, status]);
 
   if (status === 'photo') {
-    const photo = chosen ? SPACE_IMAGES[chosen][0] : IMAGES.hero;
+    const photo = chosen ? SPACE_PHOTO[chosen] : IMAGES.hero;
     return <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover brightness-75" />;
   }
   return <SceneHost hostRef={host} status={status} />;

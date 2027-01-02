@@ -1,5 +1,5 @@
 import type { BookingDetail, BookingStatus } from '../types';
-import { timeToMinutes } from './dates';
+import { argMinutesOf, timeToMinutes, toArgISO } from './dates';
 
 const DAY_MINUTES = 24 * 60;
 
@@ -13,15 +13,21 @@ function isOver({ booking_date, slot }: BookingDetail, today: string, nowMinutes
   return !crosses && end <= nowMinutes;
 }
 
+/** Whether the time to pay the deposit ran out. The API takes a couple of minutes to say so. */
+const ranOut = ({ status, expires_at }: BookingDetail, now: Date) =>
+  status === 'pending' && !!expires_at && new Date(expires_at) <= now;
+
 const startOf = ({ slot }: BookingDetail) => (slot.start_time ? timeToMinutes(slot.start_time) : 0);
 
 const byTime = (a: BookingDetail, b: BookingDetail) =>
   a.booking_date.localeCompare(b.booking_date) || startOf(a) - startOf(b);
 
 /** What is still to come, the closest first, and everything else, the latest first. */
-export function splitBookings(bookings: BookingDetail[], today: string, nowMinutes: number) {
+export function splitBookings(bookings: BookingDetail[], now: Date) {
+  const today = toArgISO(now);
+  const nowMinutes = argMinutesOf(now);
   const isUpcoming = (b: BookingDetail) =>
-    (b.status === 'pending' || b.status === 'confirmed') && !isOver(b, today, nowMinutes);
+    (b.status === 'pending' || b.status === 'confirmed') && !ranOut(b, now) && !isOver(b, today, nowMinutes);
   return {
     upcoming: bookings.filter(isUpcoming).sort(byTime),
     past: bookings.filter((b) => !isUpcoming(b)).sort((a, b) => byTime(b, a)),

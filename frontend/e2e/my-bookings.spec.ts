@@ -31,8 +31,22 @@ test('a booking already used goes to the past ones and cannot be cancelled', asy
   await expect(upcoming.getByRole('button', { name: 'Cancelar' })).toBeVisible();
 
   const past = page.getByRole('region', { name: 'Anteriores' });
-  await expect(past.getByRole('listitem')).toHaveText([/Venció sin pagar la seña/, /Completada/]);
+  await expect(past.getByRole('listitem')).toHaveText([/Cancelada: no se pagó la seña/, /Completada/]);
   await expect(past.getByRole('button')).toHaveCount(0);
+});
+
+test('an unpaid booking leaves the next ones when its time runs out', async ({ page }) => {
+  await logIn(page);
+  const expires_at = new Date(Date.now() + 8_000).toISOString();
+  await page.route(`${API_URL}/bookings`, (route) => route.fulfill({
+    json: [{ ...booking(1, argDay(3), 'pending'), deposit_status: 'unpaid', expires_at }],
+    headers: { 'access-control-allow-origin': '*' },
+  }));
+  await openMyBookings(page);
+
+  await expect(page.getByRole('button', { name: /^Pagar la seña/ })).toBeVisible();
+  await expect(page.getByText('Cancelada: no se pagó la seña')).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole('button', { name: /^Pagar la seña/ })).toBeHidden();
 });
 
 test('a failed load says so instead of saying there are no bookings', async ({ page }) => {

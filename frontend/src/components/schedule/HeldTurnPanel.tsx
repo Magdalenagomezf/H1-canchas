@@ -8,6 +8,7 @@ import { EASE, SUBTITLE } from '@/components/landing/ui';
 import { buttonVariants } from '@/components/ui/button';
 import { timeRange } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
+import { depositNotice } from './depositNotice';
 import { longDay } from './longDay';
 import type { HeldTurn, Schedule } from './useSchedule';
 
@@ -58,9 +59,8 @@ export function HeldTurnPanel({ held, schedule }: { held: HeldTurn; schedule: Sc
           <dd className="text-2xl font-semibold">${formatPrice(booking.deposit_amount)}</dd>
         </div>
       </dl>
-      <p className="leading-relaxed text-concrete">
-        Lo confirmás pagando la seña con Mercado Pago. Tenés 20 minutos. El resto lo pagás en el club.
-      </p>
+      <p className="border-l-2 border-light pl-4 leading-relaxed">{depositNotice(booking.expires_at)}</p>
+      <p className="leading-relaxed text-concrete">Se paga con Mercado Pago. El resto lo pagás en el club.</p>
       {(isError || releaseError) && (
         <p role="alert" className="text-red-300">
           {releaseError ?? 'No pudimos preparar el pago. Probá de nuevo.'}

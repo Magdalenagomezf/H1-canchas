@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getMyBookings, cancelBooking } from '../api/bookings';
+import { generatePreference } from '../api/payments';
 import type { BookingDetail, BookingStatus } from '../types';
 import { SPACE_TYPE_LABEL } from '../components/landing/content';
 import { ModalPortal } from '../components/ModalPortal';
 import { AccountPage } from '@/components/AccountPage';
-import { argMinutesOf, toArgISO } from '@/lib/dates';
+import { toArgISO } from '@/lib/dates';
 import { pastStatus, splitBookings } from '@/lib/myBookings';
 import { slotText } from '@/lib/schedule';
 import { retryWhileWakingUp, wakeUpDelay } from '@/lib/wakeUp';
@@ -17,7 +18,10 @@ import { LandingFooter } from '@/components/landing/LandingFooter';
 import { LightLine } from '@/components/landing/LightLine';
 import { formatPrice } from '@/components/landing/spaceHelpers';
 import { EASE, MONO, SUBTITLE } from '@/components/landing/ui';
+import { depositNotice } from '@/components/schedule/depositNotice';
 import { longDay } from '@/components/schedule/longDay';
+
+const CLOCK_MS = 10_000;
 
 /** How each status reads. An upcoming booking that is pending only lacks its deposit. */
 const STATUS: Record<BookingStatus, { label: string; dot: string }> = {
@@ -25,13 +29,42 @@ const STATUS: Record<BookingStatus, { label: string; dot: string }> = {
   confirmed: { label: 'Confirmada',          dot: 'bg-paper' },
   completed: { label: 'Completada',          dot: 'bg-concrete' },
   cancelled: { label: 'Cancelada',           dot: 'bg-concrete' },
-  expired:   { label: 'Venció sin pagar la seña', dot: 'bg-concrete' },
+  expired:   { label: 'Cancelada: no se pagó la seña', dot: 'bg-concrete' },
 };
 
 /** With the year only when it is an old one. */
 function dayText(iso: string, today: string) {
   const year = iso.slice(0, 4);
   return longDay(iso) + (year < today.slice(0, 4) ? ` de ${year}` : '');
+}
+
+/** Goes to Mercado Pago to pay the deposit, with the same payment as when booking. */
+function PayDeposit({ booking }: { booking: BookingDetail }) {
+  const queryClient = useQueryClient();
+  const pay = useMutation({
+    mutationFn: () => generatePreference(booking.id, 'deposit'),
+    onSuccess: ({ sandbox_init_point }) => window.location.assign(sandbox_init_point),
+    // It may have been cancelled or paid meanwhile: the list tells
+    onError: () => queryClient.invalidateQueries({ queryKey: ['my-bookings'] }),
+  });
+  return (
+    <div className="mt-5">
+      <p className="border-l-2 border-light pl-4 leading-relaxed">{depositNotice(booking.expires_at)}</p>
+      {pay.isError && (
+        <p role="alert" className="mt-3 text-red-300">
+          No pudimos abrir el pago. Probá de nuevo.
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => pay.mutate()}
+        disabled={pay.isPending}
+        className={cn(buttonVariants({ variant: 'court' }), 'mt-5 h-[50px] gap-3 px-6 max-sm:w-full')}
+      >
+        {pay.isPending ? 'Abriendo el pago...' : `Pagar la seña de $${formatPrice(booking.deposit_amount)}`}
+      </button>
+    </div>
+  );
 }
 
 function UpcomingBooking({ booking, today, onCancel }: { booking: BookingDetail; today: string; onCancel: () => void }) {
@@ -56,6 +89,7 @@ function UpcomingBooking({ booking, today, onCancel }: { booking: BookingDetail;
           Cancelar
         </button>
       </div>
+      {booking.status === 'pending' && <PayDeposit booking={booking} />}
     </motion.li>
   );
 }
@@ -97,8 +131,14 @@ export default function MyBookingsPage() {
     setCancelTarget(booking);
   };
 
-  const today = toArgISO(new Date());
-  const { upcoming, past } = splitBookings(bookings ?? [], today, argMinutesOf());
+  // Checks the time again every so often: an unpaid booking leaves the list when its time runs out
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), CLOCK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const today = toArgISO(now);
+  const { upcoming, past } = splitBookings(bookings ?? [], now);
 
   return (
     <AccountPage title="Mis reservas" footer={<LandingFooter />}>

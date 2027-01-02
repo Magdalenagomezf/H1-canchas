@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batchTime, shortDates } from './batches';
+import { batchDays, batchTime, shortDates } from './batches';
 
 describe('batchTime', () => {
   it('shows the time of a batch by type, or the whole day', () => {
@@ -9,6 +9,20 @@ describe('batchTime', () => {
 
   it('keeps the label of the old batches made for one space', () => {
     expect(batchTime({ slot: { id: 1, label: '18 a 19' } })).toBe('18 a 19');
+  });
+});
+
+describe('batchDays', () => {
+  const dates = { start_date: '2027-01-02', end_date: '2027-03-01' };
+
+  it('says the day of the week of a weekly booking and until when', () => {
+    expect(batchDays({ ...dates, type: 'recurring_teacher', weekday: 1 })).toBe('Todos los lunes, hasta el 1/3/2027');
+    expect(batchDays({ ...dates, type: 'recurring_teacher', weekday: 6 })).toBe('Todos los sábados, hasta el 1/3/2027');
+  });
+
+  it('says the dates of a block', () => {
+    expect(batchDays({ ...dates, type: 'maintenance' })).toBe('Del 2/1/2027 al 1/3/2027');
+    expect(batchDays({ ...dates, end_date: '2027-01-02', type: 'maintenance' })).toBe('El 2/1/2027');
   });
 });
 

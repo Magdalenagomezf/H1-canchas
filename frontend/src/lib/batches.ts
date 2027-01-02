@@ -7,6 +7,20 @@ export function batchTime(b: Pick<BookingBatch, 'slot' | 'start_time' | 'end_tim
   return b.slot?.label ?? 'Todo el día';
 }
 
+const WEEKDAYS = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
+
+const shortDay = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}/${iso.slice(0, 4)}`;
+
+/** "Todos los lunes, hasta el 1/3/2027" or "Del 2/1/2027 al 5/1/2027". */
+export function batchDays(b: Pick<BookingBatch, 'type' | 'weekday' | 'start_date' | 'end_date'>): string {
+  if (b.type === 'recurring_teacher' && b.weekday !== undefined) {
+    return `Todos los ${WEEKDAYS[b.weekday]}, hasta el ${shortDay(b.end_date)}`;
+  }
+  return b.start_date === b.end_date
+    ? `El ${shortDay(b.start_date)}`
+    : `Del ${shortDay(b.start_date)} al ${shortDay(b.end_date)}`;
+}
+
 const MAX_DATES = 8;
 
 /** "4/1, 11/1 y 2 más": each day once, in order, however many times of it are repeated. */

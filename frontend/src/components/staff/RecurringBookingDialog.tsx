@@ -80,7 +80,7 @@ export function RecurringBookingDialog({ defaultDate, onClose }: { defaultDate: 
 
               <div>
                 <span className={LABEL}>Día de la semana</span>
-                <div className="grid grid-cols-7 gap-1.5">
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-7 sm:gap-1.5">
                   {WEEKDAYS_SHORT.map((label, i) => (
                     <button key={i} type="button" aria-pressed={weekday === i} onClick={() => setWeekday(i)}
                       className={cn(choiceClass(weekday === i), 'px-0')}
@@ -108,12 +108,16 @@ export function RecurringBookingDialog({ defaultDate, onClose }: { defaultDate: 
               </button>
 
               <div>
-                <span className={LABEL}>Cliente / profesor</span>
-                <div className="flex flex-col gap-3">
-                  <input type="text" aria-label="Nombre completo" placeholder="Nombre completo" value={name} onChange={(e) => setName(e.target.value)} required className={FIELD} />
-                  <input type="tel" aria-label="Teléfono" placeholder="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} required className={FIELD} />
-                  <input type="text" aria-label="Nota (opcional)" placeholder="Nota (opcional, ej. 'Clases de pádel')" value={note} onChange={(e) => setNote(e.target.value)} className={FIELD} />
-                </div>
+                <label htmlFor="recurring-name" className={LABEL}>Nombre completo</label>
+                <input id="recurring-name" type="text" value={name} onChange={(e) => setName(e.target.value)} required className={FIELD} />
+              </div>
+              <div>
+                <label htmlFor="recurring-phone" className={LABEL}>Teléfono</label>
+                <input id="recurring-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required className={FIELD} />
+              </div>
+              <div>
+                <label htmlFor="recurring-note" className={LABEL}>Nota (opcional)</label>
+                <input id="recurring-note" type="text" placeholder="Por ejemplo, clases de pádel" value={note} onChange={(e) => setNote(e.target.value)} className={FIELD} />
               </div>
 
               {mutation.error && <p role="alert" className={ERROR_TEXT}>{mutation.error.message}</p>}

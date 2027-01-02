@@ -11,7 +11,9 @@ export interface AmountDue {
   amount: number;
 }
 
-const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
+export const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
+
+export const PART_LABELS: Record<PaymentKind, string> = { deposit: 'Seña', balance: 'Saldo' };
 
 /** Maintenance blocks carry the space price but nobody pays for them. */
 const isChargeable = (b: Payable) => b.batch?.type !== 'maintenance';
@@ -60,8 +62,8 @@ export function paymentSummary(b: Payable): string | null {
 
   const due = amountDue(b);
   if (!due) return 'Pagada';
-  if (b.deposit_status === 'paid') return `Seña paga · falta ${pesos(due.amount)}`;
-  return `Sin pagar · ${pesos(due.amount)}`;
+  // Nothing paid: what is left is the whole price, which is right above
+  return b.deposit_status === 'paid' ? `Seña paga, falta ${pesos(due.amount)}` : 'Sin pagar';
 }
 
 const MANUAL_METHODS = ['efectivo', 'transferencia', 'posnet'];

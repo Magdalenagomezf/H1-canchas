@@ -1,7 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { timeRange } from '../src/lib/schedule';
 import {
-  addExclusiveTime, argDay, bookingsOn, cleanupSpace, createSpace, loginAsAdmin, requireEnv, uniqueTag, type TestSpace,
+  addExclusiveTime, argDay, bookingsOn, cleanupSpace, createSpace, loginAsAdmin, registerCustomer, requireEnv, uniqueTag,
+  type TestSpace,
 } from './helpers';
 
 let admin: APIRequestContext;
@@ -43,7 +44,7 @@ test('staff creates a manual booking from the panel', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Confirmar reserva' }).click();
 
   await expect(dialog).toBeHidden();
-  const row = page.getByRole('row').filter({ hasText: customerName });
+  const row = page.getByRole('listitem').filter({ hasText: customerName });
   await expect(row).toContainText('Pádel');
   // The system knows which space it assigned, but nobody is told.
   await expect(row).not.toContainText(space.name);
@@ -64,7 +65,7 @@ test('staff repeats a time every week and blocks it, by type of space', async ({
   await page.goto('/panel');
   await page.getByRole('button', { name: 'Turnos fijos' }).click();
 
-  await page.getByRole('button', { name: 'Turno fijo', exact: true }).click();
+  await page.getByRole('button', { name: 'Nuevo turno fijo' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Pádel' }).click();
   await dialog.getByRole('button', { name: weekday }).click();
@@ -77,12 +78,12 @@ test('staff repeats a time every week and blocks it, by type of space', async ({
   await dialog.getByRole('button', { name: 'Crear turno fijo' }).click();
   await expect(dialog).toContainText('Se reservó 1 fecha.');
   await dialog.getByRole('button', { name: 'Listo' }).click();
-  const weekly = page.getByRole('row').filter({ hasText: `E2E fijo ${tag}` });
+  const weekly = page.getByRole('listitem').filter({ hasText: `E2E fijo ${tag}` });
   await expect(weekly).toContainText('Pádel');
   await expect(weekly).toContainText(range);
 
   // The only space at that time is booked: the block says on which date it could not.
-  await page.getByRole('button', { name: 'Bloqueo', exact: true }).click();
+  await page.getByRole('button', { name: 'Nuevo bloqueo' }).click();
   await dialog.getByRole('button', { name: 'Pádel' }).click();
   await dialog.getByRole('button', { name: 'Un horario' }).click();
   await dialog.getByRole('button', { name: range }).click();
@@ -95,7 +96,7 @@ test('staff repeats a time every week and blocks it, by type of space', async ({
   await dialog.getByRole('button', { name: 'Listo' }).click();
 
   for (const reason of [`E2E fijo ${tag}`, `E2E bloqueo ${tag}`]) {
-    await page.getByRole('row').filter({ hasText: reason }).getByRole('button', { name: 'Cancelar serie' }).click();
+    await page.getByRole('listitem').filter({ hasText: reason }).getByRole('button', { name: 'Cancelar serie' }).click();
     await dialog.getByRole('button', { name: 'Sí, cancelar todo' }).click();
     await expect(dialog).toBeHidden();
   }
@@ -119,6 +120,25 @@ test('the price is set once for the whole type', async ({ page }) => {
   await expect(padel.getByLabel('Precio por turno')).toHaveCount(0);
 });
 
+test('a space is only deleted after confirming it', async ({ page }) => {
+  await loginToPanel(page);
+  await page.goto('/panel');
+  await page.getByRole('button', { name: 'Canchas', exact: true }).click();
+  const remove = page.getByRole('button', { name: `Eliminar ${space.name}` });
+  const dialog = page.getByRole('dialog');
+
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Volver' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await admin.get(`/spaces/${space.id}`)).status()).toBe(200);
+
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Sí, eliminar' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(remove).toHaveCount(0);
+  expect((await admin.get(`/spaces/${space.id}`)).status()).toBe(404);
+});
+
 test('staff collects a manual booking in cash from the panel', async ({ page }) => {
   const customerName = `E2E Cobro ${uniqueTag()}`;
   const time = await addExclusiveTime(admin, space);
@@ -129,8 +149,8 @@ test('staff collects a manual booking in cash from the panel', async ({ page }) 
 
   await loginToPanel(page);
   await page.goto('/panel');
-  const row = page.getByRole('row').filter({ hasText: customerName });
-  await expect(row).toContainText(`Sin pagar · ${pesos(space.price)}`);
+  const row = page.getByRole('listitem').filter({ hasText: customerName });
+  await expect(row).toContainText('Sin pagar');
 
   await row.getByRole('button', { name: `Cobrar ${pesos(space.price)}` }).click();
   const dialog = page.getByRole('dialog');
@@ -168,22 +188,22 @@ test('the admin voids a collect made by mistake from the panel', async ({ page }
 
   await loginToPanel(page);
   await page.goto('/panel');
-  const row = page.getByRole('row').filter({ hasText: customerName });
+  const row = page.getByRole('listitem').filter({ hasText: customerName });
   await expect(row).toContainText('Seña paga');
 
   await row.getByRole('button', { name: 'Anular cobro' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: `Seña ${pesos(deposit)} · Transferencia` })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: `Seña ${pesos(deposit)} en transferencia` })).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByRole('button', { name: 'Anular cobro' })).toBeDisabled();
   await dialog.getByLabel('Motivo de la anulación').fill('E2E: se cobró en la reserva equivocada');
   await dialog.getByRole('button', { name: 'Anular cobro' }).click();
 
   await expect(dialog).toBeHidden();
-  await expect(row).toContainText(`Sin pagar · ${pesos(space.price)}`);
+  await expect(row).toContainText('Sin pagar');
   await expect(row.getByRole('button', { name: 'Anular cobro' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Caja', exact: true }).click();
-  const voided = page.getByRole('listitem').filter({ hasText: `Seña de la reserva #${id} · ${customerName}` });
+  const voided = page.getByRole('listitem').filter({ hasText: `Seña de la reserva #${id}, ${customerName}` });
   await expect(voided).toContainText(`${pesos(deposit)} en transferencia`);
   await expect(voided).toContainText('Motivo: E2E: se cobró en la reserva equivocada');
   await expect(voided).toContainText('Anuló: ');
@@ -220,7 +240,7 @@ test('the collect waits to know whether today is closed, then asks why it is col
 
   await loginToPanel(page);
   await page.goto('/panel');
-  const row = page.getByRole('row').filter({ hasText: customerName });
+  const row = page.getByRole('listitem').filter({ hasText: customerName });
   await row.getByRole('button', { name: `Cobrar ${pesos(space.price)}` }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Efectivo' }).click();
@@ -232,4 +252,27 @@ test('the collect waits to know whether today is closed, then asks why it is col
   await expect(dialog.getByRole('button', { name: 'Confirmar cobro' })).toBeDisabled();
   await reason.fill('El cliente pagó tarde');
   await expect(dialog.getByRole('button', { name: 'Confirmar cobro' })).toBeEnabled();
+});
+
+test('a customer is listed as such, and only gets into the panel after confirming it', async ({ page }) => {
+  const customer = await registerCustomer(`E2E Rol ${uniqueTag()}`);
+  const roleNow = async () => {
+    const users: { phone: string | null; role: string }[] = await (await admin.get('/admin/users')).json();
+    return users.find((u) => u.phone === customer.phone)?.role;
+  };
+
+  await loginToPanel(page);
+  await page.goto('/panel');
+  await page.getByRole('button', { name: 'Usuarios', exact: true }).click();
+  const row = page.getByRole('region', { name: 'Clientes' }).getByRole('listitem').filter({ hasText: customer.phone });
+  const role = row.getByRole('combobox');
+  await expect(role).toHaveValue('customer');
+
+  await role.selectOption('receptionist');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('pasa de cliente a recepcionista');
+  await dialog.getByRole('button', { name: 'Volver' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(role).toHaveValue('customer');
+  expect(await roleNow()).toBe('customer');
 });

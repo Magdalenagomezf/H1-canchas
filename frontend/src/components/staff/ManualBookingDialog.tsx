@@ -41,7 +41,7 @@ export function ManualBookingDialog({ defaultDate, onClose }: { defaultDate: str
   return (
     <ModalPortal>
       <DialogPanel onClose={onClose} labelledBy="manual-dialog-title" wide>
-        <h3 id="manual-dialog-title" className={cn(DIALOG_TITLE, 'mb-8')}>Nueva reserva manual</h3>
+        <h3 id="manual-dialog-title" className={cn(DIALOG_TITLE, 'mb-8')}>Nueva reserva</h3>
 
         <form onSubmit={(e) => { e.preventDefault(); mutation.mutate(); }} className="flex flex-col gap-6">
           <TypeField value={type} onChange={setType} />
@@ -57,11 +57,12 @@ export function ManualBookingDialog({ defaultDate, onClose }: { defaultDate: str
           </div>
 
           <div>
-            <span className={LABEL}>Cliente</span>
-            <div className="flex flex-col gap-3">
-              <input type="text" aria-label="Nombre completo" placeholder="Nombre completo" value={name} onChange={(e) => setName(e.target.value)} required className={FIELD} />
-              <input type="tel" aria-label="Teléfono" placeholder="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} required className={FIELD} />
-            </div>
+            <label htmlFor="manual-name" className={LABEL}>Nombre completo</label>
+            <input id="manual-name" type="text" value={name} onChange={(e) => setName(e.target.value)} required className={FIELD} />
+          </div>
+          <div>
+            <label htmlFor="manual-phone" className={LABEL}>Teléfono</label>
+            <input id="manual-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required className={FIELD} />
           </div>
 
           {mutation.error && <p role="alert" className={ERROR_TEXT}>{mutation.error.message}</p>}

@@ -193,7 +193,6 @@ test('a booked slot becomes unavailable and a second booking gets 409', async ()
     booking_date: tomorrow,
     status: 'pending',
     deposit_status: 'unpaid',
-    space: { id: space.id },
   });
 
   const slots: { start_time?: string; available: boolean }[] =
@@ -236,10 +235,16 @@ test('booking by type assigns a space and never tells how many are left', async 
   expect((await anon.post('/bookings', { data: booking })).status()).toBe(401);
   const created = await firstApi.post('/bookings', { data: booking });
   expect(created.status()).toBe(201);
-  expect(await created.json()).toMatchObject({
-    status: 'pending',
-    total_price: before.day.price_per_slot,
-    space: { id: space.id, type: 'cancha_padel' },
+  const mine = await created.json();
+  expect(mine).toMatchObject({ status: 'pending', total_price: before.day.price_per_slot });
+  // The customer is never told which space it is: not its id or name, nor the id of its slot. Staff are.
+  const list: (typeof mine)[] = await (await firstApi.get('/bookings')).json();
+  for (const b of [mine, await (await firstApi.get(`/bookings/${mine.id}`)).json(), ...list]) {
+    expect(b.space).toEqual({ type: 'cancha_padel' });
+    expect(b.slot).not.toHaveProperty('id');
+  }
+  expect(await (await admin.get(`/bookings/${mine.id}`)).json()).toMatchObject({
+    space: { id: space.id, name: space.name, type: 'cancha_padel' },
   });
 
   expect((await typeSlot(anon, target)).slot?.available).toBe(false);

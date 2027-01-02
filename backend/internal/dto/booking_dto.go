@@ -53,14 +53,16 @@ type BatchInfo struct {
 	Reason string `json:"reason"`
 }
 
+// SpaceInfo has only the type for a customer, and for a batch made by type.
 type SpaceInfo struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID   int64  `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
 	Type string `json:"type"`
 }
 
+// SlotInfo has no id for a customer: each slot belongs to one space.
 type SlotInfo struct {
-	ID        int64   `json:"id"`
+	ID        int64   `json:"id,omitempty"`
 	Label     string  `json:"label"`
 	StartTime *string `json:"start_time,omitempty"`
 	EndTime   *string `json:"end_time,omitempty"`
@@ -136,4 +138,15 @@ func FromBookingDetail(b domain.BookingDetail) BookingDetailResponse {
 		Customer: customer,
 		Batch:    batch,
 	}
+}
+
+// BookingDetailFor is the booking as a role gets it. Only staff are told which
+// space the system assigned.
+func BookingDetailFor(role string, b domain.BookingDetail) BookingDetailResponse {
+	resp := FromBookingDetail(b)
+	if role != domain.RoleReceptionist && role != domain.RoleAdmin {
+		resp.Space = SpaceInfo{Type: resp.Space.Type}
+		resp.Slot.ID = 0
+	}
+	return resp
 }

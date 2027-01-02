@@ -3,7 +3,7 @@ import { API_URL, argDay, registerCustomer } from './helpers';
 
 const booking = (id: number, booking_date: string, status: string) => ({
   id, booking_date, status, total_price: 24000, deposit_amount: 3600, deposit_status: 'paid',
-  space: { id: 1, name: 'x', type: 'cancha_padel' },
+  space: { type: 'cancha_padel' },
   slot: { id: 1, label: 'x', start_time: '20:00:00', end_time: '21:00:00' },
 });
 

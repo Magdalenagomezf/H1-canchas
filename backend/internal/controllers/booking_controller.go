@@ -86,7 +86,7 @@ func (h *BookingController) Create(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, dto.FromBookingDetail(*detail))
+	c.JSON(http.StatusCreated, dto.BookingDetailFor(role, *detail))
 }
 
 // CreateManual godoc — POST /bookings/manual
@@ -171,9 +171,10 @@ func (h *BookingController) GetMyBookings(c *gin.Context) {
 		return
 	}
 
+	role := c.GetString("role")
 	response := make([]dto.BookingDetailResponse, 0, len(rows))
 	for _, row := range rows {
-		response = append(response, dto.FromBookingDetail(row))
+		response = append(response, dto.BookingDetailFor(role, row))
 	}
 
 	c.JSON(http.StatusOK, response)
@@ -221,7 +222,7 @@ func (h *BookingController) GetByID(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, dto.FromBookingDetail(*row))
+	c.JSON(http.StatusOK, dto.BookingDetailFor(role, *row))
 }
 
 func (h *BookingController) handleBookingError(c *gin.Context, err error) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { argClock, argMinutesOf, formatDuration, isSlotPast, shiftDate, timeToMinutes, toArgISO } from './dates';
+import { argClock, argMinutesOf, isSlotPast, shiftDate, timeToMinutes, toArgISO } from './dates';
 
 describe('toArgISO', () => {
   it('uses the Argentina calendar day, not the UTC one', () => {
@@ -50,17 +50,6 @@ describe('isSlotPast', () => {
   it('is never past for a slot without a start time (the API omits the field)', () => {
     expect(isSlotPast(undefined, today, today, sixPm)).toBe(false);
     expect(isSlotPast(null, today, today, sixPm)).toBe(false);
-  });
-});
-
-describe('formatDuration', () => {
-  it.each([
-    [30, '30 min'],
-    [60, '1 hora'],
-    [120, '2 horas'],
-    [90, '1 h 30 min'],
-  ])('%i minutes -> %s', (minutes, expected) => {
-    expect(formatDuration(minutes)).toBe(expected);
   });
 });
 

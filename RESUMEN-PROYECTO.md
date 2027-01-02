@@ -269,7 +269,6 @@ Si dos requests llegan al mismo tiempo por el mismo espacio, el primero lo toma 
 - `components/landing/` — un componente por sección de la landing, `LandingNav` (nav de todas las rutas, con Mis reservas, Panel para staff y Salir), `SpacesIndex` (índice tipográfico de la home) y `spaceHelpers.ts`
 - `components/schedule/` — las piezas de la pantalla de horarios; `useSchedule` tiene la lógica
 - `App.tsx` — `LANDING_PATHS` + `matchPath` decide qué rutas ocultan el `Navbar` viejo
-- `SpaceCard` + `SpaceCardSkeleton` — sin uso, se borra en el paso 9 del rediseño
 
 ### Hooks
 - `useAuth` — contexto global de autenticación, persiste en sessionStorage (aislamiento por tab)

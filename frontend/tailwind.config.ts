@@ -7,19 +7,7 @@ export default {
     extend: {
       colors: {
         primary:   { DEFAULT: "#3D6B50", dark: "#2D4A3E", light: "#5A7A52" },
-        accent:    { DEFAULT: "#A8C97F" },
-        lime:      { DEFAULT: "#A8C97F" },
-        bg:        { DEFAULT: "#EEF4EC" },
-        surface:   { DEFAULT: "#E4EEE1", 2: "#DDD5C4" },
-        cream:     { DEFAULT: "#F5F0E8", white: "#FDFAF5" },
         dark:      { DEFAULT: "#1C2E26", 2: "#2D4A3E", surface: "#2D4A3E" },
-        ink:       { DEFAULT: "#1C2E26", 2: "#7B6E5A" },
-        status: {
-          pending:   "#C8972A",
-          confirmed: "#3D7A4E",
-          cancelled: "#B24040",
-          completed: "#5A5A55",
-        },
       },
       fontFamily: {
         sans:  ["Manrope Variable", "sans-serif"],

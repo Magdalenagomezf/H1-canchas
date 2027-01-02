@@ -27,13 +27,14 @@ export interface TypeAvailability {
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'expired';
 
 export interface BookingSpaceInfo {
-  id: number;
-  name: string;
+  // Only staff get these two: a customer is never told which space they got
+  id?: number;
+  name?: string;
   type: SpaceType;
 }
 
 export interface BookingSlotInfo {
-  id: number;
+  id?: number; // only for staff: it belongs to one space
   label: string;
   start_time?: string | null; // omitted by the API when the slot has no time
   end_time?: string | null;
@@ -88,7 +89,7 @@ export interface BookingBatch {
   reason: string;
   status: BatchStatus;
   created_at: string;
-  space: { id: number; name: string; type: SpaceType };
+  space: BookingSpaceInfo;
   slot?: { id: number; label?: string }; // only the old ones, made for one space
   start_time?: string; // both missing when it covers the whole day
   end_time?: string;

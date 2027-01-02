@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -215,5 +216,39 @@ func TestBookingController_Create_Success(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/bookings", bytes.NewReader(body)))
 	if w.Code != http.StatusCreated {
 		t.Errorf("got %d, want 201", w.Code)
+	}
+}
+
+// Nobody chooses the space, and a customer is not told which one they got: neither its id or name,
+// nor the id of its slot, which belongs to one space. Staff get them.
+func TestBookingController_OnlyStaffGetTheSpace(t *testing.T) {
+	detail := domain.BookingDetail{ID: 5, SpaceID: 42, SpaceName: "Cancha 2", SpaceType: "cancha_padel", SlotID: 77, SlotLabel: "18 a 19"}
+	svc := &mockBookingService{
+		getMyBookingsFn: func(context.Context, int64) ([]domain.BookingDetail, error) {
+			return []domain.BookingDetail{detail}, nil
+		},
+		getByIDFn: func(context.Context, int64, int64, string) (*domain.BookingDetail, error) { return &detail, nil },
+	}
+	create := `{"space_type":"cancha_padel","start_time":"18:00","end_time":"19:00","booking_date":"2099-01-01"}`
+
+	for _, role := range []string{domain.RoleCustomer, domain.RoleReceptionist, domain.RoleAdmin} {
+		for _, req := range []*http.Request{
+			httptest.NewRequest(http.MethodGet, "/bookings", nil),
+			httptest.NewRequest(http.MethodGet, "/bookings/5", nil),
+			httptest.NewRequest(http.MethodPost, "/bookings", bytes.NewBufferString(create)),
+		} {
+			w := httptest.NewRecorder()
+			newBookingRouter(svc, 1, role).ServeHTTP(w, req)
+			body := w.Body.String()
+			if w.Code >= 300 || !strings.Contains(body, "cancha_padel") || !strings.Contains(body, "18 a 19") {
+				t.Fatalf("%s %s %s: got %d %s", role, req.Method, req.URL, w.Code, body)
+			}
+			wantSpace := role != domain.RoleCustomer
+			for _, secret := range []string{`"id":42`, "Cancha 2", `"id":77`} {
+				if strings.Contains(body, secret) != wantSpace {
+					t.Errorf("%s %s %s: %s in the answer = %v, want %v: %s", role, req.Method, req.URL, secret, !wantSpace, wantSpace, body)
+				}
+			}
+		}
 	}
 }

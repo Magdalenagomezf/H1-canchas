@@ -43,14 +43,6 @@ export function isSlotPast(
   return timeToMinutes(startTime) <= nowMinutes;
 }
 
-export function formatDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  if (m === 0) return h === 1 ? '1 hora' : `${h} horas`;
-  return `${h} h ${m} min`;
-}
-
 /** Moves a YYYY-MM-DD date by the given number of days. */
 export function shiftDate(iso: string, days: number): string {
   // Noon keeps the result on the right day across DST and timezone offsets.

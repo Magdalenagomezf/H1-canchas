@@ -9,7 +9,7 @@ import { LandingFooter } from '@/components/landing/LandingFooter';
 import { SPACE_TYPE_LABEL } from '@/components/landing/content';
 import { formatPrice } from '@/components/landing/spaceHelpers';
 import { longDay } from '@/components/schedule/longDay';
-import { SPACE_IMAGES } from '@/components/spaceMeta';
+import { SPACE_PHOTO } from '@/components/spaceMeta';
 import { slotText } from '@/lib/schedule';
 
 const MAX_WAIT_MS = 30_000;
@@ -61,7 +61,7 @@ export default function PaymentResultPage() {
     : 'Mercado Pago nos avisa apenas se acredite. Puede tardar unos segundos y esta página se actualiza sola.';
 
   const row = 'flex items-baseline justify-between gap-6 border-b border-paper/15 py-4';
-  const photo = booking ? SPACE_IMAGES[booking.space.type][0] : isError ? undefined : null;
+  const photo = booking ? SPACE_PHOTO[booking.space.type] : isError ? undefined : null;
 
   return (
     <AccountPage title={title} photo={photo} footer={<LandingFooter />}>
